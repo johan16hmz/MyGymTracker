@@ -5,13 +5,36 @@ import ts from 'typescript';
 
 const compile=source=>`data:text/javascript;base64,${Buffer.from(ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2023,module:ts.ModuleKind.ESNext}}).outputText).toString('base64')}`;
 const nutritionUrl=compile(readFileSync(new URL('../src/nutrition.ts',import.meta.url),'utf8'));
+const strengthUrl=compile(readFileSync(new URL('../src/strength.ts',import.meta.url),'utf8'));
 const trainingUrl=compile(readFileSync(new URL('../src/trainingSessions.ts',import.meta.url),'utf8').replaceAll(/from '\.\/nutrition(?:\.js)?';/g,`from ${JSON.stringify(nutritionUrl)};`));
 const testedUrl=compile(readFileSync(new URL('../src/testedMaxes.ts',import.meta.url),'utf8').replaceAll(/from '\.\/nutrition(?:\.js)?';/g,`from ${JSON.stringify(nutritionUrl)};`).replaceAll(/from '\.\/trainingSessions(?:\.js)?';/g,`from ${JSON.stringify(trainingUrl)};`));
-const statisticsUrl=compile(readFileSync(new URL("../src/statistics.ts",import.meta.url),"utf8").replaceAll(/from '\.\/nutrition(?:\.js)?';/g,`from ${JSON.stringify(nutritionUrl)};`).replaceAll(/from '\.\/trainingSessions(?:\.js)?';/g,`from ${JSON.stringify(trainingUrl)};`).replaceAll(/from '\.\/testedMaxes(?:\.js)?';/g,`from ${JSON.stringify(testedUrl)};`));
+const statisticsUrl=compile(readFileSync(new URL("../src/statistics.ts",import.meta.url),"utf8").replaceAll(/from '\.\/nutrition(?:\.js)?';/g,`from ${JSON.stringify(nutritionUrl)};`).replaceAll(/from '\.\/trainingSessions(?:\.js)?';/g,`from ${JSON.stringify(trainingUrl)};`).replaceAll(/from '\.\/testedMaxes(?:\.js)?';/g,`from ${JSON.stringify(testedUrl)};`).replaceAll("from './strength.js';",`from ${JSON.stringify(strengthUrl)};`));
 const {buildStatistics,loadPoints,strengthLogs,weightPoints,profileWithWeightHistory,weekStart,validDate}=await import(statisticsUrl);
 const fixtureUrl=compile(readFileSync(new URL("./statistics-fixture.ts",import.meta.url),"utf8").replaceAll("from '../src/statistics';",`from ${JSON.stringify(statisticsUrl)};`).replaceAll("from '../src/nutrition';",`from ${JSON.stringify(nutritionUrl)};`).replaceAll("from '../src/trainingSessions';",`from ${JSON.stringify(trainingUrl)};`));
 const {statisticsFixture}=await import(fixtureUrl);
 const today='2026-10-09';
+
+test('legacy and snapshot variant logs keep bench records and estimated 1RMs separate',async()=>{
+  const {createStrengthBlock,configureStrengthSession,strengthSessionExercises}=await import(strengthUrl);
+  const {trainingSessionRecord}=await import(trainingUrl);
+  let block=createStrengthBlock({bench:100},0,{exerciseIds:['bench']});
+  block=configureStrengthSession(block,'bench',undefined,{variant:'larsen',variantPercent:80,reps:6,sets:3});
+  block=configureStrengthSession(block,'bench',undefined,{variant:'tempo',variantPercent:67.5,reps:6,sets:3});
+  const rows=block.exercises[0].prescriptions.filter(row=>row.week===1);
+  const completed=Object.fromEntries(rows.map(row=>[row.id,[{weight:row.variant==='tempo'?40:row.variant==='larsen'?60:80,reps:row.reps,rpe:8}]]));
+  const session={version:1,id:'variant-session',source:'strength',sourceId:'plan',name:'Bench',date:today,recordedAt:`${today}T12:00:00Z`,note:'',exercises:strengthSessionExercises(block,completed)};
+  rows[3].performances.push({date:'2026-10-08',weight:45,reps:6,rpe:8,note:'Legacy tempo'});
+  const workouts=[{id:'plan',name:'Bench block',date:today,exercises:[{id:'plan-data',name:'Force',sets:[],strengthBlock:block}]},trainingSessionRecord(session)];
+  const stats=buildStatistics({workouts,days:[]},'all',today);
+  assert.equal(stats.records.find(item=>item.id==='bench').best.weight,80);
+  assert.equal(stats.records.find(item=>item.id==='bench-larsen').best.weight,60);
+  assert.equal(stats.records.find(item=>item.id==='bench-tempo').best.weight,45);
+  assert.equal(stats.logs.filter(log=>log.exerciseId==='bench').length,2);
+  assert.equal(stats.logs.filter(log=>log.exerciseId==='bench-tempo').length,2);
+  assert.equal(stats.volume,80*5+80*3+60*6+40*6+45*6);
+  const afterRemoval=buildStatistics({workouts:[trainingSessionRecord(session)],days:[]},'all',today);
+  assert.ok(afterRemoval.exercises.some(item=>item.id==='bench-tempo'));assert.equal(afterRemoval.logs.length,4);
+});
 
 test('7-day weight average uses available calendar days, not seven entries or missing-day zeroes',()=>{
   const source={workouts:[],profile:{weightKg:200,weightHistory:[{date:'2026-10-15',weightKg:99},{date:'2026-10-19',weightKg:81}]},days:[{date:'2026-10-14',weightKg:100},{date:'2026-10-15',weightKg:80},{date:'2026-10-21',weightKg:82},{date:'2026-10-22',weightKg:300},{date:'2026-10-20',weightKg:NaN}].map(day=>({...day,entries:[]}))};

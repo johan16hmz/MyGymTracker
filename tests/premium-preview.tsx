@@ -29,7 +29,7 @@ const recentSessions=[trainingSessionRecord({version:1,id:'recent-workout',sourc
 
 function Preview(){
   const [source,setSource]=useState(()=>({...statisticsFixture(),days:[...statisticsFixture().days,...[-6,-3,0].map((offset,i)=>({date:shiftDate(today,offset),entries:[],weightKg:80+i*.2}))],workouts:[block,...models,...statisticsFixture().workouts,...maxRecords,...recentSessions]}));
-  const [view,setView]=useState<AppSection|'detail'|'edit'|'create'>('workouts');
+  const [view,setView]=useState<AppSection|'detail'|'edit'|'create'>(()=>new URLSearchParams(location.search).get('view')==='strength'?'strength':'workouts');
   const [selected,setSelected]=useState<Workout | null>(null);
   const [entry,setEntry]=useState<{workout:Workout;week?:number;prescriptionId?:string}>();
   const [pending,setPending]=useState(false);

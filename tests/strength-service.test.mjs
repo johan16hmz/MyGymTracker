@@ -26,3 +26,11 @@ test('Force never claims a save succeeded without a returned record',async()=>{
   response={data:null,error:null};
   await assert.rejects(saveStrengthBlock('owner-a','My block',{version:1,exercises:[]},existing),/Enregistrement impossible/);
 });
+
+test('saving a block round-trips session and bench-variant metadata without dropping old performances',async()=>{
+  const block={version:1,exercises:[{id:'bench',target:100,prescriptions:[{id:'classic',weight:80,reps:5,performances:[{weight:77.5,reps:5}]},{id:'tempo-week-1',week:1,sessionId:'tempo-plan',variant:'tempo',variantPercent:67.5,weight:50,reps:6,rpe:8,sets:3,performances:[]}]}]};
+  response={data:{id:existing.id,exercises:[{strengthBlock:JSON.parse(JSON.stringify(block))}]},error:null};
+  const saved=await saveStrengthBlock('owner-a','My bench block',block,existing);
+  assert.deepEqual(payload.exercises[0].strengthBlock,block);assert.deepEqual(saved.exercises[0].strengthBlock,block);
+  assert.deepEqual(filters,[['id','block-id'],['user_id','owner-a']]);
+});

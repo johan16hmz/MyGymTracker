@@ -2,8 +2,10 @@ import { t, useLanguage, locale, useWeightUnit } from '../i18n';
 import type { WeightUnit } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Workout } from '../types';
-import { createStrengthBlock, DEFAULT_SET_REDUCTION_PERCENT, DEFAULT_STRENGTH_SETS, DEFAULT_STRENGTH_EXERCISES, getCurrentStrengthBlockIndex, getStrengthWeeks, MAX_BLOCK_WEEKS, MAX_STRENGTH_SETS, nextCurrentStrengthRank, planStrengthLoads, RPE_TABLE, STRENGTH_EXERCISES, strengthVolumeFactor, updateStrengthLoads, updateStrengthSets, WEEK_RPES } from '../strength';
-import type { StrengthBlock, StrengthExercise, StrengthExerciseId, StrengthPrescription, StrengthSetsByReps } from '../strength';
+import { createStrengthBlock, DEFAULT_SET_REDUCTION_PERCENT, DEFAULT_STRENGTH_SETS, DEFAULT_STRENGTH_EXERCISES, getCurrentStrengthBlockIndex, getStrengthWeeks, MAX_BLOCK_WEEKS, MAX_STRENGTH_SETS, nextCurrentStrengthRank, planStrengthLoads, RPE_TABLE, STRENGTH_EXERCISES, strengthMovement, strengthPrescriptionPercentage, strengthSessionKey, strengthSessionPlans, updateStrengthLoads, updateStrengthSets, WEEK_RPES } from '../strength';
+import type { StrengthBlock, StrengthExercise, StrengthExerciseId, StrengthPrescription, StrengthSessionConfig } from '../strength';
+import { defaultStrengthSessions } from '../strength';
+import { StrengthBlockSessionPicker } from './StrengthBlockSessionPicker';
 import { getStrengthBlock, saveStrengthBlock } from '../strengthService';
 import { convertWeightInput, parseDecimalInput, toDisplayWeight, toStoredWeight } from '../weightUnits';
 import { trainingSessions } from '../trainingSessions';
@@ -11,6 +13,7 @@ import { TrainingHistory } from './TrainingHistory';
 import { strengthLogs } from '../statistics';
 import { StrengthWeightInput } from './StrengthWeightInput';
 import { StrengthTestedMaxes } from './StrengthTestedMaxes';
+import { StrengthSessions } from './StrengthSessions';
 import type { TestedMax } from '../testedMaxes';
 import { PageHeading } from './PageHeading';
 import { Icon } from './Icon';
@@ -39,8 +42,8 @@ function StrengthSummaryTable({ block, caption, unit }: { block: StrengthBlock; 
   return <div className="force-table-scroll force-preview"><table>
     <caption>{caption} ({unit})</caption>
     <thead><tr><th scope="col">{t("Exercice")}</th>{weeks.map(week => <th key={week} scope="col">{t("Sem.")} {week}<small>RPE {n(block.exercises.flatMap(ex => ex.prescriptions).find(row => row.week === week)?.rpe ?? 0)}</small></th>)}</tr></thead>
-    <tbody>{block.exercises.flatMap(ex => [5, 3].map(reps => <tr key={`${ex.id}-${reps}`}><th scope="row">{t(ex.name)} ×{reps}</th>{weeks.map(week => {
-      const row = ex.prescriptions.find(item => item.week === week && item.reps === reps);
+    <tbody>{block.exercises.flatMap(ex => strengthSessionPlans(ex).map(plan => <tr key={`${ex.id}-${plan.id}`}><th scope="row">{t(plan.movement.name)}<small>{t('Séance')} {plan.index} · ×{plan.row.reps}</small></th>{weeks.map(week => {
+      const row = ex.prescriptions.find(item => item.week === week && strengthSessionKey(item) === plan.id);
       return <td key={week}>{row ? <>{n(toDisplayWeight(row.weight, unit))}<small>{row.sets ?? DEFAULT_STRENGTH_SETS} × {row.reps}</small></> : '—'}</td>;
     })}</tr>))}</tbody>
   </table></div>;
@@ -109,7 +112,7 @@ export function Strength({ userId, workouts, onSaved, onPendingChange, onRecordS
   const [targets, setTargets] = useState<Record<string, string>>(emptyTargets);
   const [entryUnit, setEntryUnit] = useState(weightUnit);
   const [exerciseIds, setExerciseIds] = useState<StrengthExerciseId[]>([...DEFAULT_STRENGTH_EXERCISES]);
-  const [setsByExercise, setSetsByExercise] = useState<Record<string, StrengthSetsByReps>>({});
+  const [sessionsByExercise, setSessionsByExercise] = useState<Record<string, StrengthSessionConfig[]>>(()=>Object.fromEntries(STRENGTH_EXERCISES.map(ex=>[ex.id,defaultStrengthSessions()])));
   const [weekRpes, setWeekRpes] = useState<number[]>([...WEEK_RPES]);
   const [bodyWeightInput, setBodyWeightInput] = useState('');
   const [name, setName] = useState(`${t('Bloc force')} ${records.length + 1}`);
@@ -133,9 +136,9 @@ export function Strength({ userId, workouts, onSaved, onPendingChange, onRecordS
     const parsedBodyWeight = parseDecimalInput(bodyWeightInput);
     if (selectedExercises.some(ex => !Number.isFinite(parsedTargets[ex.id]) || parsedTargets[ex.id] < (ex.weighted ? 0 : toDisplayWeight(ex.step, entryUnit))) || (needsBodyWeight && (!Number.isFinite(parsedBodyWeight) || parsedBodyWeight < toDisplayWeight(1, entryUnit)))) return undefined;
     try {
-      return createStrengthBlock(Object.fromEntries(selectedExercises.map(ex => [ex.id, toStoredWeight(parsedTargets[ex.id], entryUnit)])), needsBodyWeight ? toStoredWeight(parsedBodyWeight, entryUnit) : 0, { exerciseIds, weekRpes, setsByExercise });
+      return createStrengthBlock(Object.fromEntries(selectedExercises.map(ex => [ex.id, toStoredWeight(parsedTargets[ex.id], entryUnit)])), needsBodyWeight ? toStoredWeight(parsedBodyWeight, entryUnit) : 0, { exerciseIds, weekRpes, sessionsByExercise });
     } catch { return undefined; }
-  }, [targets, bodyWeightInput, exerciseIds, weekRpes, setsByExercise, needsBodyWeight, entryUnit]);
+  }, [targets, bodyWeightInput, exerciseIds, weekRpes, sessionsByExercise, needsBodyWeight, entryUnit]);
 
   useEffect(() => {
     onPendingChange(dirty || saving);
@@ -147,15 +150,17 @@ export function Strength({ userId, workouts, onSaved, onPendingChange, onRecordS
   }, [dirty, saving, onPendingChange]);
 
   const persist = async (next: StrengthBlock, title: string, existing?: Workout, successMessage = t("Bloc enregistré dans ton compte.")) => {
-    if(savingRef.current)return;
+    if(savingRef.current)return false;
     savingRef.current=true;
     setSaving(true); setError(''); setMessage('');
     try {
       const saved = await saveBlock(userId, title, next, existing);
       onSaved(saved); setSelected(saved); setBlock(next); setCreating(false); setDirty(false);
       setMessage(successMessage);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Enregistrement impossible. Réessaie."));
+      return false;
     } finally { savingRef.current=false;setSaving(false); }
   };
 
@@ -173,7 +178,7 @@ export function Strength({ userId, workouts, onSaved, onPendingChange, onRecordS
 
   return <section className="force-page">
     <PageHeading eyebrow="Powerlifting & streetlifting" title="Force" description="Un programme clair. Des performances qui restent." actions={!creating?<button className="btn btn-primary" disabled={dirty || saving} onClick={()=>{
-      setForceTab('program');setName(`${t('Bloc force')} ${records.length+1}`);setTargets(emptyTargets());setSetsByExercise({});setCreating(true);setMessage('');setError('');
+      setForceTab('program');setName(`${t('Bloc force')} ${records.length+1}`);setTargets(emptyTargets());setSessionsByExercise(Object.fromEntries(STRENGTH_EXERCISES.map(ex=>[ex.id,defaultStrengthSessions()])));setCreating(true);setMessage('');setError('');
     }}><Icon name="plus" size={18}/>{t('Nouveau bloc')}</button>:undefined}/>
     <div className="force-view-tabs" role="tablist" aria-label={t('Espace Force')} onKeyDown={event=>{
       if(saving || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
@@ -197,7 +202,7 @@ export function Strength({ userId, workouts, onSaved, onPendingChange, onRecordS
       } catch (err) { setError(err instanceof Error ? t(err.message) : t('Vérifie les informations saisies.')); }
     }}>
       <h3>{t("Préparer mon bloc")}</h3>
-      <p>{t("Choisis la durée, le RPE de chaque semaine et tes exercices. Chaque semaine comprend du ×5 et du ×3.")}</p>
+      <p>{t('Choisis tes séances pour chaque exercice : fréquence, séries, répétitions et variante pour le bench. Chaque séance est répétée sur les semaines du bloc.')}</p>
       <fieldset className="force-configuration" disabled={saving}>
       <label>{t("Nom du bloc")}<input value={name} onChange={event => setName(event.target.value)} required maxLength={100} /></label>
       <label className="force-duration">{t("Nombre de semaines")}<select value={weekRpes.length} onChange={event => {
@@ -210,14 +215,11 @@ export function Strength({ userId, workouts, onSaved, onPendingChange, onRecordS
       {needsBodyWeight && <label className="force-bodyweight">{t("Poids du corps")} ({entryUnit})<input type="text" inputMode="decimal" pattern={decimalPattern} required value={bodyWeightInput} onChange={event => setBodyWeightInput(event.target.value)} />
         <small>{t("Utilisé pour calculer le lest des dips, tractions et muscle-ups.")}</small>
       </label>}
-      <div className="force-targets">{STRENGTH_EXERCISES.filter(ex => exerciseIds.includes(ex.id)).map(ex => <div key={ex.id}>
+      <div className="force-targets force-custom-session-targets">{STRENGTH_EXERCISES.filter(ex => exerciseIds.includes(ex.id)).map(ex => <div key={ex.id}>
         <strong>{t(ex.name)}</strong><label><span>{t("1RM visé ·")} {ex.weighted ? t("lest ajouté") : t("charge totale")} ({entryUnit})</span>
         <input type="text" inputMode="decimal" pattern={decimalPattern} required value={targets[ex.id]} onChange={event => setTargets({ ...targets, [ex.id]: event.target.value })} />
         <small>{t("Arrondi au plus proche :")} {weightText(ex.step, entryUnit)}</small></label>
-        {([3, 5] as const).map(reps => <label key={reps}>{t(reps === 3 ? 'Séries en ×3' : 'Séries en ×5')}<select required aria-label={`${t('Nombre de séries')} · ${t(ex.name)} · ${reps} reps`} value={setsByExercise[ex.id]?.[reps] ?? DEFAULT_STRENGTH_SETS} onChange={event => {
-          const sets = Number(event.target.value);
-          setSetsByExercise(previous => ({ ...previous, [ex.id]: { ...previous[ex.id], [reps]: sets } }));
-        }}>{Array.from({ length: MAX_STRENGTH_SETS }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label>)}
+        <StrengthBlockSessionPicker exerciseId={ex.id} name={ex.name} sessions={sessionsByExercise[ex.id]} onChange={sessions=>setSessionsByExercise(previous=>({...previous,[ex.id]:sessions}))}/>
       </div>)}</div>
       <p className="force-help">{t("Base : 3 séries. Chaque série supplémentaire réduit la charge calculée de 1 % avant arrondi (5 séries : −2 %). Le RPE reste une cible estimée ; ajuste selon ton ressenti. Avec 1 ou 2 séries, la charge reste identique. La réduction est réglable par exercice après création.")}</p>
       {needsBodyWeight && <p className="force-help">{t("Pour les dips, tractions et muscle-ups, le calcul porte sur le poids du corps + le lest. Les charges prévues correspondent uniquement au lest ajouté.")} ({t("minimum")} 0 {entryUnit})</p>}
@@ -257,19 +259,20 @@ export function Strength({ userId, workouts, onSaved, onPendingChange, onRecordS
           void persist(next,selected!.name,selected,t('Charges recalculées et enregistrées.'));
         } catch (err) { setError(err instanceof Error ? t(err.message) : t('Vérifie les informations saisies.')); }
       }}/></details>
+      <StrengthSessions key={`${selected?.id}-${exercise.id}`} block={block} exercise={exercise} disabled={dirty || saving} onSave={next=>persist(next,selected!.name,selected,t('Séances du bloc enregistrées.'))}/>
       <fieldset className="force-editor" disabled={saving}>
         <div className="force-week-tabs" aria-label={t("Semaine du bloc")}>{weeks.map(week => <button type="button" key={week} aria-pressed={activeWeek === week} onClick={() => setActiveWeek(week)}>{t("Sem.")} {week}</button>)}</div>
         <div className="force-weeks">{weeks.map(week => <section className="force-week" data-active={activeWeek === week} key={week}>
           <header><h4>{t("Semaine")} {week}</h4><span>RPE {n(exercise.prescriptions.find(row => row.week === week)?.rpe ?? 0)}</span></header>
           {exercise.prescriptions.filter(row => row.week === week).map(row => <div className="force-prescription" key={row.id}>
-            <div className="force-prescription-heading"><strong>{row.sets ?? DEFAULT_STRENGTH_SETS} × {row.reps} reps</strong><small>{n(Number((RPE_TABLE.find(r => r.rpe === row.rpe)!.percentages[row.reps - 1] * strengthVolumeFactor(row.sets, exercise.setReductionPercent)).toFixed(2)))} {t("% du 1RM")}</small></div>
-            <label>{t("Nombre de séries")}<select aria-label={`${t('Nombre de séries')} · ${t(exercise.name)} · ${t('Semaine')} ${row.week} · ${row.reps} reps`} value={row.sets ?? DEFAULT_STRENGTH_SETS} onChange={event => {
+            <div className="force-prescription-heading"><div><span className="force-session-row-label">{t('Séance')} {strengthSessionPlans(exercise).find(plan=>plan.id===strengthSessionKey(row))!.index} · {t(strengthMovement(exercise,row).name)}</span><strong>{row.sets ?? DEFAULT_STRENGTH_SETS} × {row.reps} reps</strong></div><small>{n(Number(strengthPrescriptionPercentage(exercise,row).toFixed(2)))} {t("% du 1RM")}</small></div>
+            <label>{t("Nombre de séries")}<select aria-label={`${t('Nombre de séries')} · ${t(strengthMovement(exercise,row).name)} · ${t('Séance')} ${strengthSessionPlans(exercise).find(plan=>plan.id===strengthSessionKey(row))!.index} · ${t('Semaine')} ${row.week} · ${row.reps} reps`} value={row.sets ?? DEFAULT_STRENGTH_SETS} onChange={event => {
               const sets = Number(event.target.value);
               setBlock(previous => previous && updateStrengthSets(previous, exercise.id, row.id, sets));
               setDirty(true); setMessage('');
             }}>{Array.from({ length: MAX_STRENGTH_SETS }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label>
             <small className="force-volume-help">{t("Charge recalculée automatiquement. Base : 3 séries ; réduction par série supplémentaire :")} {n(exercise.setReductionPercent ?? DEFAULT_SET_REDUCTION_PERCENT)} %. {t("Estimation à ajuster selon le RPE ressenti.")}</small>
-            <label>{t("Charge prévue")} ({weightUnit})<StrengthWeightInput weight={row.weight} unit={weightUnit} disabled={saving} label={`${t("Charge prévue")} ${t(exercise.name)} ${t("semaine")} ${row.week}, ${row.reps} reps (${weightUnit})`}
+            <label>{t("Charge prévue")} ({weightUnit})<StrengthWeightInput weight={row.weight} unit={weightUnit} disabled={saving} label={`${t("Charge prévue")} ${t(strengthMovement(exercise,row).name)} · ${t('Séance')} ${strengthSessionPlans(exercise).find(plan=>plan.id===strengthSessionKey(row))!.index} · ${t("semaine")} ${row.week}, ${row.reps} reps (${weightUnit})`}
               onChange={weight=>{if(weight!==row.weight)updatePrescription(row.id,{weight});}}
               onCommit={weight=>{
                 if(!dirty && weight===row.weight)return;

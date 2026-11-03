@@ -8,7 +8,140 @@ globalThis.crypto ??= webcrypto;
 const { outputText } = ts.transpileModule(readFileSync(new URL('../src/strength.ts', import.meta.url), 'utf8'), {
   compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext },
 });
-const { calculateWeight, createStrengthBlock, getCurrentStrengthBlockIndex, nextCurrentStrengthRank, updateStrengthLoads, updateStrengthSets, planStrengthLoads, strengthVolumeFactor, getStrengthWeeks, RPE_TABLE } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { calculateWeight, createStrengthBlock, getCurrentStrengthBlockIndex, nextCurrentStrengthRank, updateStrengthLoads, updateStrengthSets, planStrengthLoads, strengthVolumeFactor, getStrengthWeeks, RPE_TABLE, BENCH_VARIANTS, configureStrengthSession, removeStrengthSession, strengthSessionPlans, strengthSessionKey, strengthSessionExercises, strengthPrescriptionPercentage, resizeStrengthSessions, defaultStrengthSessions } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+
+test('block generation uses each exercise’s chosen session count, reps, sets and bench variants, not fixed x3/x5',()=>{
+  const bench=[{variant:'standard',reps:4,sets:5,variantPercent:100},{variant:'larsen',reps:6,sets:4,variantPercent:80},{variant:'tempo',reps:8,sets:3,variantPercent:67.5}];
+  const squat=[{variant:'standard',reps:7,sets:4,variantPercent:100}];
+  const options={exerciseIds:['bench','squat'],weekRpes:[7,8,9],sessionsByExercise:{bench,squat}};
+  const original=structuredClone(options);
+  const block=createStrengthBlock({bench:100,squat:120},0,options);
+  assert.deepEqual(options,original);assert.equal(strengthSessionPlans(block.exercises[0]).length,3);assert.equal(strengthSessionPlans(block.exercises[1]).length,1);
+  for(const week of [1,2,3]){
+    const rows=block.exercises[0].prescriptions.filter(row=>row.week===week);
+    assert.deepEqual(rows.map(row=>[row.variant,row.sets,row.reps]),[['standard',5,4],['larsen',4,6],['tempo',3,8]]);
+    assert.equal(rows[1].weight,calculateWeight(80,6,rows[1].rpe,2.5,0,4));
+    assert.equal(rows[2].weight,calculateWeight(67.5,8,rows[2].rpe,2.5,0,3));
+    assert.ok(rows.every(row=>row.performances.length===0));
+  }
+  assert.equal(new Set(block.exercises[0].prescriptions.map(row=>row.id)).size,9);
+  assert.equal(new Set(block.exercises[0].prescriptions.filter(row=>row.variant==='tempo').map(row=>row.sessionId)).size,1);
+  assert.deepEqual(JSON.parse(JSON.stringify(block)),block);
+});
+test('session-count changes retain existing draft settings and never share mutable session objects',()=>{
+  const draft=defaultStrengthSessions();draft[0].reps=7;
+  const next=resizeStrengthSessions(draft,4);assert.equal(next.length,4);assert.equal(next[0].reps,7);
+  next[0].sets=8;assert.equal(draft[0].sets,3);
+  assert.equal(resizeStrengthSessions(next,1).length,1);
+  for(const count of [0,9,2.5,NaN])assert.throws(()=>resizeStrengthSessions(draft,count));
+});
+test('custom session configurations reject invalid counts, prescriptions and non-bench variants',()=>{
+  const good={variant:'standard',reps:6,sets:3,variantPercent:100};
+  for(const sessions of [[],Array(9).fill(good),[{...good,reps:0}],[{...good,reps:13}],[{...good,sets:0}],[{...good,variant:'tempo',variantPercent:101}]])assert.throws(()=>createStrengthBlock({bench:100},0,{exerciseIds:['bench'],sessionsByExercise:{bench:sessions}}));
+  assert.throws(()=>createStrengthBlock({squat:120},0,{exerciseIds:['squat'],sessionsByExercise:{squat:[{...good,variant:'larsen',variantPercent:80}]}}));
+  const block=createStrengthBlock({bench:100},0,{exerciseIds:['bench'],sessionsByExercise:{bench:Array.from({length:8},()=>({...good}))}});
+  assert.equal(strengthSessionPlans(block.exercises[0]).length,8);
+});
+
+const sessionConfig=(variant='standard',extra={})=>({variant,reps:6,sets:3,variantPercent:BENCH_VARIANTS.find(item=>item.id===variant)?.percent ?? 80,...extra});
+test('default variant coefficients are documented midpoint heuristics, not user 1RM measurements',()=>{
+  assert.deepEqual(BENCH_VARIANTS.map(item=>[item.id,item.percent]),[['standard',100],['larsen',80],['tempo',67.5]]);
+});
+test('a block supports a third and fourth weekly bench session without changing original weights or performance IDs',()=>{
+  const original=createStrengthBlock({bench:100,squat:120},0,{exerciseIds:['bench','squat'],weekRpes:[7,8,8.5,9,6]});
+  original.exercises[0].prescriptions[0].weight=71.25;
+  original.exercises[0].prescriptions[0].performances.push({weight:70,reps:5,rpe:8,note:'Keep',date:'2026-10-01'});
+  const snapshot=structuredClone(original);
+  const larsen=configureStrengthSession(original,'bench',undefined,sessionConfig('larsen'));
+  const next=configureStrengthSession(larsen,'bench',undefined,sessionConfig('tempo'));
+  assert.deepEqual(original,snapshot);assert.deepEqual(next.exercises[0].prescriptions.slice(0,10),original.exercises[0].prescriptions);
+  assert.equal(next.exercises[1],original.exercises[1]);assert.equal(strengthSessionPlans(next.exercises[0]).length,4);
+  assert.equal(next.exercises[0].prescriptions.length,20);assert.equal(new Set(next.exercises[0].prescriptions.map(row=>row.id)).size,20);
+  for(const week of [1,2,3,4,5])assert.equal(next.exercises[0].prescriptions.filter(row=>row.week===week).length,4);
+});
+test('variant coefficients reduce unrounded RPE loads exactly once and round to the exercise increment',()=>{
+  let block=createStrengthBlock({bench:100},0,{exerciseIds:['bench'],weekRpes:[8,8,9]});
+  for(const variant of ['larsen','tempo'])block=configureStrengthSession(block,'bench',undefined,sessionConfig(variant,{sets:5}));
+  const ex=block.exercises[0];
+  for(const variant of ['larsen','tempo']){
+    const percent=BENCH_VARIANTS.find(item=>item.id===variant).percent;
+    for(const row of ex.prescriptions.filter(row=>row.variant===variant)){
+      assert.equal(row.weight,calculateWeight(100*percent/100,6,row.rpe,2.5,0,5));
+      assert.ok(Math.abs(row.weight/ex.step-Math.round(row.weight/ex.step))<1e-8);
+      assert.ok(Math.abs(strengthPrescriptionPercentage(ex,row)-RPE_TABLE.find(item=>item.rpe===row.rpe).percentages[5]*.98*percent/100)<1e-8);
+    }
+    const first=ex.prescriptions.filter(row=>row.variant===variant);
+    assert.equal(first[0].weight,first[1].weight,'variants must not get an artificial progression increment after rounding');
+  }
+});
+test('same-rep weekly sessions progress independently rather than overwriting each other',()=>{
+  const block=createStrengthBlock({bench:40},0,{exerciseIds:['bench'],weekRpes:[8,8.5]});
+  const next=configureStrengthSession(block,'bench',undefined,sessionConfig('standard',{reps:5}));
+  const plans=strengthSessionPlans(next.exercises[0]);assert.equal(plans.length,3);
+  const added=next.exercises[0].prescriptions.filter(row=>strengthSessionKey(row)===plans[2].id);
+  const original=next.exercises[0].prescriptions.filter(row=>strengthSessionKey(row)===plans[0].id);
+  assert.deepEqual(added.map(row=>row.weight),original.map(row=>row.weight));
+});
+test('additional standard sessions work for other lifts but Larsen and tempo remain bench-only',()=>{
+  const block=createStrengthBlock({squat:120},0,{exerciseIds:['squat']});
+  assert.equal(strengthSessionPlans(configureStrengthSession(block,'squat',undefined,sessionConfig()).exercises[0]).length,3);
+  for(const variant of ['larsen','tempo'])assert.throws(()=>configureStrengthSession(block,'squat',undefined,sessionConfig(variant)),/réservées au bench/);
+});
+test('session configuration validates reps, sets, coefficient, variant, missing targets and the weekly session limit',()=>{
+  let block=createStrengthBlock({bench:100},0,{exerciseIds:['bench']});
+  for(const config of [sessionConfig('unknown'),sessionConfig('larsen',{reps:0}),sessionConfig('tempo',{reps:13}),sessionConfig('tempo',{reps:1.5}),sessionConfig('larsen',{sets:0}),sessionConfig('larsen',{variantPercent:NaN}),sessionConfig('tempo',{variantPercent:101}),sessionConfig('tempo',{variantPercent:49})])assert.throws(()=>configureStrengthSession(block,'bench',undefined,config));
+  assert.throws(()=>configureStrengthSession(block,'missing',undefined,sessionConfig()));
+  assert.throws(()=>configureStrengthSession(block,'bench','missing',sessionConfig()));
+  for(let i=0;i<6;i++)block=configureStrengthSession(block,'bench',undefined,sessionConfig());
+  assert.equal(strengthSessionPlans(block.exercises[0]).length,8);
+  assert.throws(()=>configureStrengthSession(block,'bench',undefined,sessionConfig()),/Maximum 8/);
+});
+test('editing a session applies its coefficient to all weeks and retains IDs and other sessions',()=>{
+  const block=configureStrengthSession(createStrengthBlock({bench:100},0,{exerciseIds:['bench']}),'bench',undefined,sessionConfig('larsen'));
+  const plan=strengthSessionPlans(block.exercises[0]).at(-1);
+  const before=block.exercises[0].prescriptions.filter(row=>strengthSessionKey(row)===plan.id);
+  const next=configureStrengthSession(block,'bench',plan.id,sessionConfig('larsen',{variantPercent:85,reps:8,sets:4}));
+  const rows=next.exercises[0].prescriptions.filter(row=>strengthSessionKey(row)===plan.id);
+  assert.deepEqual(rows.map(row=>row.id),before.map(row=>row.id));assert.ok(rows.every(row=>row.variantPercent===85 && row.reps===8 && row.sets===4));
+  assert.deepEqual(next.exercises[0].prescriptions.slice(0,8),block.exercises[0].prescriptions.slice(0,8));
+  assert.deepEqual(JSON.parse(JSON.stringify(next)),next);
+});
+test('changing bench target, volume or body weight retains the variant coefficient and all actual performances',()=>{
+  const block=configureStrengthSession(createStrengthBlock({bench:100,pullup:45},80,{exerciseIds:['bench','pullup']}),'bench',undefined,sessionConfig('tempo'));
+  const row=block.exercises[0].prescriptions.at(-1);row.performances.push({weight:40,reps:6,rpe:7,note:'Tempo',date:'2026-10-01'});
+  const next=updateStrengthLoads(block,'bench',110,undefined);
+  assert.equal(next.exercises[0].prescriptions.at(-1).variantPercent,67.5);
+  assert.deepEqual(next.exercises[0].prescriptions.at(-1).performances,row.performances);
+  assert.ok(next.exercises[0].prescriptions.at(-1).weight>row.weight);
+  const volume=updateStrengthSets(next,'bench',row.id,6);
+  assert.equal(volume.exercises[0].prescriptions.at(-1).variantPercent,67.5);
+  const body=updateStrengthLoads(block,'pullup',45,85);assert.equal(body.exercises[0],block.exercises[0]);
+});
+test('removing a planned session cannot erase legacy actual performances or the last remaining session',()=>{
+  const block=configureStrengthSession(createStrengthBlock({bench:100},0,{exerciseIds:['bench']}),'bench',undefined,sessionConfig('tempo'));
+  const plans=strengthSessionPlans(block.exercises[0]);
+  const removed=removeStrengthSession(block,'bench',plans[2].id);
+  assert.deepEqual(removed.exercises[0].prescriptions,block.exercises[0].prescriptions.slice(0,8));
+  block.exercises[0].prescriptions.at(-1).performances.push({weight:40,reps:6,rpe:7,note:'Keep',date:'2026-10-01'});
+  assert.throws(()=>removeStrengthSession(block,'bench',plans[2].id),/historiques/);
+  assert.throws(()=>configureStrengthSession(block,'bench',plans[2].id,sessionConfig('larsen')),/historiques/);
+  assert.throws(()=>configureStrengthSession(block,'bench',plans[2].id,sessionConfig('tempo',{reps:8})),/historiques/);
+  const one=removeStrengthSession(removed,'bench',plans[0].id);
+  assert.throws(()=>removeStrengthSession(one,'bench',plans[1].id),/au moins une/);
+});
+test('actual session snapshots group classic, Larsen and tempo separately and survive later plan edits',()=>{
+  let block=createStrengthBlock({bench:100},0,{exerciseIds:['bench']});
+  block=configureStrengthSession(block,'bench',undefined,sessionConfig('larsen'));
+  block=configureStrengthSession(block,'bench',undefined,sessionConfig('tempo'));
+  const rows=block.exercises[0].prescriptions.filter(row=>row.week===1);
+  const completed=Object.fromEntries(rows.map(row=>[row.id,[{weight:row.weight,reps:row.reps,rpe:8}]]));
+  const snapshot=strengthSessionExercises(block,completed);
+  assert.deepEqual(snapshot.map(ex=>ex.id),['bench','bench-larsen','bench-tempo']);
+  assert.equal(snapshot[0].sets.length,2);assert.equal(snapshot[1].sets.length,1);assert.equal(snapshot[2].sets.length,1);
+  assert.ok(snapshot[2].name.includes('3-1-1-0'));assert.equal(snapshot[2].sets[0].prescriptionId,rows[3].id);
+  completed[rows[3].id][0].weight=999;block.exercises[0].prescriptions.at(-1).weight=999;
+  assert.notEqual(snapshot[2].sets[0].weight,999);
+});
 
 test('le bloc actuel enregistré est préféré au premier bloc et peut être changé', () => {
   const blocks = [{ version: 1, exercises: [] }, { version: 1, currentRank: 1, exercises: [] }, { version: 1, exercises: [] }];

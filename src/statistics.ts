@@ -3,6 +3,7 @@ import type { NutritionDay, NutritionProfile } from './nutrition';
 import { localDate, datedWeights, sevenDayWeightAverage } from './nutrition.js';
 import { trainingSessions, validTrainingDate } from './trainingSessions.js';
 import { testedMaxes } from './testedMaxes.js';
+import { strengthMovement } from './strength.js';
 
 export type StatsPeriod = '28' | '84' | '180' | 'all';
 export interface StrengthLog {
@@ -35,7 +36,8 @@ export function strengthLogs(workouts: Workout[], today = localDate()): Strength
         if (typeof performance.date !== 'string' || !validDate(performance.date.slice(0, 10)) || !Number.isFinite(Date.parse(performance.date))) continue;
         const date = localDate(new Date(performance.date.length === 10 ? `${performance.date}T12:00:00` : performance.date));
         if (date > today || !Number.isFinite(performance.weight) || performance.weight < 0 || !Number.isInteger(performance.reps) || performance.reps < 1) continue;
-        logs.push({ date, exerciseId: exercise.id, exercise: exercise.name, block: workout.name, weight: performance.weight, reps: performance.reps, rpe: performance.rpe, weighted: exercise.weighted, note: performance.note, bodyWeightKg:performance.bodyWeightKg });
+        const movement = strengthMovement(exercise,row);
+        logs.push({ date, exerciseId: movement.id, exercise: movement.name, block: workout.name, weight: performance.weight, reps: performance.reps, rpe: performance.rpe, weighted: movement.weighted, note: performance.note, bodyWeightKg:performance.bodyWeightKg });
       }
     }
   }
@@ -100,6 +102,10 @@ export function buildStatistics(source: StatsSource, period: StatsPeriod, today 
   for (const item of allTestedMaxes) if (!exercises.some(exercise => exercise.id === item.exerciseId)) exercises.push({ id: item.exerciseId, name: item.exercise, weighted: item.weighted });
   for (const workout of source.workouts) for (const exercise of workout.exercises.find(ex => ex.strengthBlock)?.strengthBlock?.exercises ?? []) {
     if (!exercises.some(item => item.id === exercise.id)) exercises.push({ id: exercise.id, name: exercise.name, weighted: exercise.weighted });
+    for (const row of exercise.prescriptions) {
+      const movement = strengthMovement(exercise,row);
+      if (!exercises.some(item => item.id === movement.id)) exercises.push(movement);
+    }
   }
   const records = exercises.map(exercise => {
     const exerciseLogs = logs.filter(log => log.exerciseId === exercise.id);

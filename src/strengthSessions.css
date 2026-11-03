@@ -1,0 +1,35 @@
+.force-session-manager { margin:20px 0; padding:20px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.force-targets.force-custom-session-targets { grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); align-items:start; }
+.force-targets .force-block-session-picker input { font-size:16px; font-weight:400; letter-spacing:0; margin:0; width:100%; min-width:0; }
+.force-block-session-picker { min-width:0; margin-top:18px; padding-top:18px; border-top:1px solid var(--border); }
+.force-block-session-cards { display:grid; gap:14px; margin-top:16px; }
+.force-configuration .force-block-session-card { display:grid; gap:14px; min-width:0; padding:16px; border:1px solid var(--border); border-radius:12px; background:var(--subtle); }
+.force-block-session-card legend { padding:0 6px; font-weight:600; font-size:.85rem; }
+.force-block-session-card .force-session-inputs { gap:12px; }
+.force-targets .force-block-session-card label + label { margin-top:0; }
+.force-session-manager > header { display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:14px; }
+.force-session-manager h4 { font-size:.95rem; margin:0; }
+.force-session-manager header p { font-size:.78rem; color:var(--text-muted); margin-top:5px; }
+.force-session-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:10px; margin-top:16px; }
+.force-session-list article { min-width:0; display:flex; gap:10px; justify-content:space-between; align-items:center; padding:14px; background:var(--subtle); border:1px solid var(--border); border-radius:10px; }
+.force-session-list article > div:first-child { min-width:0; overflow-wrap:anywhere; }
+.force-session-list strong,.force-session-list small { display:block; }
+.force-session-list strong { font-size:.8rem; font-weight:600; }
+.force-session-list small { font-size:.72rem; color:var(--text-muted); margin-top:4px; }
+.force-session-actions { display:flex; flex-shrink:0; gap:6px; }
+.force-session-actions button { min-height:40px; min-width:40px; padding:9px; }
+.force-session-form { display:grid; gap:16px; }
+.force-session-form fieldset { min-width:0; border:0; margin:0; padding:0; display:grid; gap:18px; }
+.force-session-form label { display:grid; gap:7px; font-size:.85rem; }
+.force-session-inputs { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.force-session-preview { background:var(--subtle); border:1px solid var(--border); border-radius:12px; padding:18px; }
+.force-session-preview > span { font-size:.8rem; color:var(--text-muted); }
+.force-session-preview > strong { display:block; font-size:2rem; font-weight:600; letter-spacing:-.04em; margin:5px 0; }
+.force-session-preview strong small { font-size:.9rem; font-weight:400; color:var(--text-muted); letter-spacing:0; }
+.force-session-preview p,.force-session-technique,.force-coefficient-source { font-size:.8rem; color:var(--text-muted); line-height:1.65; }
+.force-coefficient-source summary { cursor:pointer; color:var(--text); }
+.force-coefficient-source p { margin:10px 0; }
+.force-coefficient-source a { display:block; margin-top:8px; text-decoration:underline; }
+.force-prescription-heading > div { display:grid; gap:7px; }
+.force-prescription-heading .force-session-row-label { font-size:.75rem; color:var(--text-muted); font-weight:400; }
+@media(max-width:600px) { .force-session-manager { padding:16px; }.force-session-manager > header > .btn { width:100%; }.force-session-inputs { gap:12px; }.force-session-list article { padding:12px; } }

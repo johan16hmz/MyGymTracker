@@ -10,7 +10,7 @@ test('server statistics dependency graph loads in Node ESM without a bundler', a
   const directory = await mkdtemp(join(tmpdir(), 'mygym-statistics-esm-'));
   try {
     await writeFile(join(directory, 'package.json'), '{"type":"module"}');
-    for (const name of ['nutrition','trainingSessions','testedMaxes','statistics']) {
+    for (const name of ['nutrition','strength','trainingSessions','testedMaxes','statistics']) {
       const source = await readFile(new URL(`../src/${name}.ts`, import.meta.url), 'utf8');
       const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } });
       await writeFile(join(directory, `${name}.js`), outputText);
