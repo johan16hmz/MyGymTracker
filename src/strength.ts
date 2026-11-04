@@ -190,6 +190,18 @@ export function removeStrengthSession(block: StrengthBlock, exerciseId: string, 
   return { ...block, exercises: block.exercises.map(item => item.id === exerciseId ? { ...item, prescriptions: item.prescriptions.filter(row => strengthSessionKey(row) !== sessionId) } : item) };
 }
 
+export function updateStrengthSessionCoefficient(block: StrengthBlock, exerciseId: string, sessionId: string, variantPercent: number): StrengthBlock {
+  const exercise=block.exercises.find(item=>item.id===exerciseId);
+  if (!exercise) throw new Error('Exercice introuvable dans ce bloc.');
+  const rows=exercise.prescriptions.filter(row=>strengthSessionKey(row)===sessionId);
+  if (!rows.length) throw new Error('Séance introuvable dans ce bloc.');
+  if (rows.some(row=>(row.variant ?? 'standard')==='standard')) throw new Error('Le coefficient est réservé aux variantes du bench.');
+  for (const row of rows) strengthVariantPercent(exercise,{...row,variantPercent});
+  const next={...exercise,prescriptions:exercise.prescriptions.map(row=>strengthSessionKey(row)===sessionId?{...row,variantPercent}:row)};
+  const planned=new Map(planStrengthLoads(next,block.bodyWeight ?? 0).map(row=>[row.id,row]));
+  return {...block,exercises:block.exercises.map(item=>item.id!==exerciseId?item:{...next,prescriptions:next.prescriptions.map(row=>strengthSessionKey(row)===sessionId?planned.get(row.id)!:row)})};
+}
+
 function currentRank(block: StrengthBlock): number {
   return Number.isSafeInteger(block.currentRank) && (block.currentRank ?? 0) > 0 ? block.currentRank! : 0;
 }

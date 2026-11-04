@@ -1,4 +1,7 @@
 export const strengthSessionsEnglish: Record<string,string> = {
+  'Appliquer au bloc':'Apply to block',
+  'Le coefficient est réservé aux variantes du bench.':'The coefficient is only available for bench variants.',
+  'Recalcule les charges de cette séance sur toutes les semaines. Les séries, répétitions et performances enregistrées sont conservées.':'Recalculates this session’s loads across all weeks. Sets, repetitions and logged performances are preserved.',
   'Choisis de 1 à 8 séances par exercice.':'Choose 1 to 8 sessions per exercise.',
   'Séances par semaine':'Sessions per week',
   'Coefficient appliqué à la charge RPE avant arrondi.':'Coefficient applied to the RPE load before rounding.',

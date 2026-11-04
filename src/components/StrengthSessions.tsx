@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BENCH_VARIANTS, configureStrengthSession, DEFAULT_STRENGTH_SETS, MAX_STRENGTH_SESSIONS, MAX_STRENGTH_SETS, planStrengthLoads, removeStrengthSession, strengthSessionPlans } from '../strength';
+import { BENCH_VARIANTS, configureStrengthSession, DEFAULT_STRENGTH_SETS, MAX_STRENGTH_SESSIONS, MAX_STRENGTH_SETS, planStrengthLoads, removeStrengthSession, strengthSessionPlans, updateStrengthSessionCoefficient } from '../strength';
 import type { BenchVariant, StrengthBlock, StrengthExercise, StrengthSessionConfig } from '../strength';
 import { locale, t, useLanguage, useWeightUnit } from '../i18n';
 import { parseDecimalInput, toDisplayWeight } from '../weightUnits';
@@ -7,6 +7,18 @@ import { DecimalInput } from './DecimalInput';
 import { Icon } from './Icon';
 import { NutritionModal } from './NutritionModal';
 import '../strengthSessions.css';
+
+export function StrengthCoefficientEditor({percent,disabled,onSave,label}:{percent:number;disabled:boolean;onSave:(percent:number)=>Promise<boolean>;label:string}) {
+  const [value,setValue]=useState(String(percent));
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState('');
+  const parsed=parseDecimalInput(value);
+  return <form className="force-coefficient-editor" onSubmit={event=>{
+    event.preventDefault();if(disabled || saving)return;
+    if(!Number.isFinite(parsed) || parsed<50 || parsed>100){setError(t('Choisis un coefficient de charge entre 50 et 100 %.'));return;}
+    setSaving(true);setError('');void Promise.resolve().then(()=>onSave(parsed)).then(ok=>{if(!ok)setError(t('Enregistrement impossible. Tes saisies sont conservées à l’écran ; réessaie.'));}).catch(error=>setError(t(error instanceof Error?error.message:'Enregistrement impossible. Réessaie.'))).finally(()=>setSaving(false));
+  }}><label>{t('Coefficient de charge (%)')}<DecimalInput required min={50} max={100} step={0.5} value={value} disabled={disabled || saving} aria-label={`${t('Coefficient de charge (%)')} · ${label}`} onChange={event=>setValue(event.target.value)}/></label><button type="submit" className="btn btn-secondary btn-small" disabled={disabled || saving || !Number.isFinite(parsed) || parsed===percent || parsed<50 || parsed>100}><Icon name="refresh" size={16}/>{t(saving?'Enregistrement…':'Appliquer au bloc')}</button><small>{t('Recalcule les charges de cette séance sur toutes les semaines. Les séries, répétitions et performances enregistrées sont conservées.')}</small>{error && <p className="training-error" role="alert">{error}</p>}</form>;
+}
 
 function SessionEditor({ exercise, bodyWeight, initial, onSave, onClose }: {
   exercise: StrengthExercise; bodyWeight: number; initial?: ReturnType<typeof strengthSessionPlans>[number];
@@ -66,8 +78,15 @@ export function StrengthSessions({ block, exercise, disabled, onSave }: {
   const removePlan=plans.find(plan=>plan.id===removing);
   return <section className="force-session-manager" aria-label={t('Séances hebdomadaires de cet exercice')}>
     <header><div><h4>{t('Mes séances par semaine')}</h4><p>{plans.length} / {MAX_STRENGTH_SESSIONS} · {t('Une séance supplémentaire ne remplace pas les autres.')}</p></div><button type="button" className="btn btn-secondary btn-small" disabled={disabled || plans.length>=MAX_STRENGTH_SESSIONS} onClick={()=>setEditor('new')}><Icon name="plus" size={17}/>{t('Ajouter une séance')}</button></header>
-    <div className="force-session-list">{plans.map(plan=><article key={plan.id}><div><strong>{t('Séance')} {plan.index} · {t(plan.movement.name)}</strong><small>{plan.row.reps} {t('répétitions')} · {t((plan.row.variant ?? 'standard')==='standard'?'Calcul RPE classique':'Coefficient de charge')} {(plan.row.variant ?? 'standard')!=='standard' && `${(plan.row.variantPercent ?? BENCH_VARIANTS.find(item=>item.id===plan.row.variant)!.percent).toLocaleString(locale())} %`}</small></div><div className="force-session-actions"><button type="button" className="btn btn-secondary btn-small" disabled={disabled} aria-label={`${t('Modifier la séance programmée')} · ${t('Séance')} ${plan.index} · ${t(plan.movement.name)}`} onClick={()=>setEditor(plan.id)}><Icon name="edit" size={16}/></button><button type="button" className="btn btn-secondary btn-small" disabled={disabled || plans.length<=1 || plan.hasLegacyPerformances} title={plan.hasLegacyPerformances?t('Cette séance contient des performances historiques et ne peut pas être supprimée.'):undefined} aria-label={`${t('Retirer la séance programmée')} · ${t('Séance')} ${plan.index} · ${t(plan.movement.name)}`} onClick={()=>{setError('');setRemoving(plan.id);}}><Icon name="trash" size={16}/></button></div></article>)}</div>
-    {editor && <SessionEditor key={editor} exercise={exercise} bodyWeight={block.bodyWeight ?? 0} initial={selected} onClose={()=>setEditor(undefined)} onSave={config=>onSave(configureStrengthSession(block,exercise.id,editor==='new'?undefined:editor,config))}/>}
+    <div className="force-session-list">{plans.map(plan=><article key={plan.id}>
+      <div><strong>{t('Séance')} {plan.index} · {t(plan.movement.name)}</strong><small>{plan.row.reps} {t('répétitions')} · {t((plan.row.variant ?? 'standard')==='standard'?'Calcul RPE classique':'Coefficient de charge')} {(plan.row.variant ?? 'standard')!=='standard' && `${(plan.row.variantPercent ?? BENCH_VARIANTS.find(item=>item.id===plan.row.variant)!.percent).toLocaleString(locale())} %`}</small></div>
+      <div className="force-session-actions"><button type="button" className="btn btn-secondary btn-small" disabled={disabled} aria-label={`${t('Modifier la séance programmée')} · ${t('Séance')} ${plan.index} · ${t(plan.movement.name)}`} onClick={()=>setEditor(plan.id)}><Icon name="edit" size={16}/>{t('Modifier')}</button><button type="button" className="btn btn-secondary btn-small" disabled={disabled || plans.length<=1 || plan.hasLegacyPerformances} title={plan.hasLegacyPerformances?t('Cette séance contient des performances historiques et ne peut pas être supprimée.'):undefined} aria-label={`${t('Retirer la séance programmée')} · ${t('Séance')} ${plan.index} · ${t(plan.movement.name)}`} onClick={()=>{setError('');setRemoving(plan.id);}}><Icon name="trash" size={16}/></button></div>
+      {(plan.row.variant ?? 'standard')!=='standard' && <StrengthCoefficientEditor key={`${plan.id}-${plan.row.variantPercent}`} percent={plan.row.variantPercent ?? BENCH_VARIANTS.find(item=>item.id===plan.row.variant)!.percent} label={`${t('Séance')} ${plan.index} · ${t(plan.movement.name)}`} disabled={disabled} onSave={percent=>onSave(updateStrengthSessionCoefficient(block,exercise.id,plan.id,percent))}/>}
+    </article>)}</div>
+    {editor && <SessionEditor key={editor} exercise={exercise} bodyWeight={block.bodyWeight ?? 0} initial={selected} onClose={()=>setEditor(undefined)} onSave={config=>{
+      const coefficientOnly=selected && config.variant!=='standard' && config.variant===selected.row.variant && config.reps===selected.row.reps && config.sets===(selected.row.sets ?? DEFAULT_STRENGTH_SETS);
+      return onSave(coefficientOnly?updateStrengthSessionCoefficient(block,exercise.id,selected.id,config.variantPercent):configureStrengthSession(block,exercise.id,editor==='new'?undefined:editor,config));
+    }}/>}
     {removePlan && <NutritionModal title={t('Retirer la séance programmée')} subtitle={`${t('Séance')} ${removePlan.index} · ${t(removePlan.movement.name)}`} busy={saving} onClose={()=>setRemoving(undefined)}><p className="training-hint">{t('La programmation de cette séance sera retirée de toutes les semaines. Les entraînements datés déjà enregistrés restent conservés dans l’historique et les statistiques.')}</p>{error && <p className="training-error" role="alert">{error}</p>}<div className="nutrition-actions"><button className="btn btn-secondary" disabled={saving} onClick={()=>setRemoving(undefined)}>{t('Annuler')}</button><button className="btn btn-danger" disabled={saving} onClick={()=>{
       setSaving(true);setError('');void Promise.resolve().then(()=>onSave(removeStrengthSession(block,exercise.id,removePlan.id))).then(ok=>{if(ok)setRemoving(undefined);else setError(t('Enregistrement impossible. Réessaie.'));}).catch(error=>setError(t(error instanceof Error?error.message:'Enregistrement impossible. Réessaie.'))).finally(()=>setSaving(false));
     }}>{t(saving?'Enregistrement…':'Retirer')}</button></div></NutritionModal>}

@@ -11,7 +11,12 @@
 .force-session-manager h4 { font-size:.95rem; margin:0; }
 .force-session-manager header p { font-size:.78rem; color:var(--text-muted); margin-top:5px; }
 .force-session-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:10px; margin-top:16px; }
-.force-session-list article { min-width:0; display:flex; gap:10px; justify-content:space-between; align-items:center; padding:14px; background:var(--subtle); border:1px solid var(--border); border-radius:10px; }
+.force-session-list article { min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:center; padding:14px; background:var(--subtle); border:1px solid var(--border); border-radius:10px; }
+.force-coefficient-editor { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:10px; border-top:1px solid var(--border); padding-top:14px; }
+.force-coefficient-editor label { display:grid; gap:7px; font-size:.78rem; }
+.force-coefficient-editor input { width:100%; min-width:0; font-size:16px; }
+.force-coefficient-editor > small,.force-coefficient-editor > p { grid-column:1/-1; line-height:1.6; }
+@media(max-width:480px) { .force-session-list article { grid-template-columns:minmax(0,1fr); }.force-session-actions { justify-content:flex-end; }.force-coefficient-editor { grid-template-columns:minmax(0,1fr); }.force-coefficient-editor .btn { width:100%; } }
 .force-session-list article > div:first-child { min-width:0; overflow-wrap:anywhere; }
 .force-session-list strong,.force-session-list small { display:block; }
 .force-session-list strong { font-size:.8rem; font-weight:600; }

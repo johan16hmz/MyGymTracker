@@ -40,6 +40,15 @@ function compile(file){
 }
 const {Strength}=await import(compile('../src/components/Strength.tsx'));
 const {StrengthBlockSessionPicker}=await import(compile('../src/components/StrengthBlockSessionPicker.tsx'));
+const {StrengthSessions}=await import(compile('../src/components/StrengthSessions.tsx'));
+const {createStrengthBlock}=await import(compile('../src/strength.ts'));
+test('a saved tempo block visibly exposes coefficient editing and Apply to block even with legacy performances',()=>{
+  const block=createStrengthBlock({bench:100},0,{exerciseIds:['bench'],sessionsByExercise:{bench:[{variant:'tempo',reps:6,sets:3,variantPercent:67.5}]}});
+  block.exercises[0].prescriptions[0].performances.push({weight:40,reps:6,rpe:8,date:'2026-11-03',note:''});
+  const html=renderToStaticMarkup(createElement(StrengthSessions,{block,exercise:block.exercises[0],disabled:false,onSave:async()=>true}));
+  assert.match(html,/Coefficient de charge \(%\)/);assert.match(html,/Appliquer au bloc/);assert.match(html,/>Modifier<|>Modifier<\/button>/);
+  assert.match(html,/force-coefficient-editor/);assert.doesNotMatch(html,/<fieldset disabled/);
+});
 test('actual block creation renders per-exercise frequency, sets, reps and bench variant selectors instead of fixed x3/x5 fields',()=>{
   const html=renderToStaticMarkup(createElement(Strength,{userId:'render-only',workouts:[],onSaved(){},onPendingChange(){}}));
   assert.match(html,/Séances par semaine/);assert.match(html,/Répétitions par série/);
