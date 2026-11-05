@@ -1,5 +1,5 @@
 import { t, useLanguage } from './i18n';
-import { lazy, Suspense, useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import type { Workout, TrainingSession } from './types';
 import { isTrainingSessionRecord, trainingSessions } from './trainingSessions';
 import { saveTrainingSession, removeTrainingSession } from './trainingSessionService';
@@ -11,7 +11,6 @@ import { WorkoutDetail } from './components/WorkoutDetail';
 import { Login } from './components/Login';
 import { ResetPassword } from './components/ResetPassword';
 import { clearRecoveryLocation, hasRecoveryErrorLocation, isRecoveryLocation } from './authRecovery';
-import { Strength } from './components/Strength';
 import { getStrengthBlock } from './strengthService';
 import { onAuthStateChange, signOut } from './authService';
 import { getUserWorkouts, addWorkout, updateWorkout, deleteWorkout } from './workoutService';
@@ -22,6 +21,7 @@ import type { WorkoutDraft } from './workoutDrafts';
 
 const Nutrition = lazy(() => import('./components/Nutrition').then(module => ({ default: module.Nutrition })));
 const Statistics = lazy(() => import('./components/Statistics').then(module => ({ default: module.Statistics })));
+const Strength = lazy(() => import('./components/Strength').then(module => ({ default: module.Strength })));
 
 function App() {
   useLanguage();
@@ -42,6 +42,11 @@ function App() {
   const [savingWorkout, setSavingWorkout] = useState(false);
   const [sessionEntry, setSessionEntry] = useState<{workout:Workout;week?:number;prescriptionId?:string}>();
   const activeUserId = useRef<string | null>(null);
+  const workoutOverview = useMemo(() => ({
+    workouts: workouts.filter(workout => !getStrengthBlock(workout) && !isTrainingSessionRecord(workout)),
+    sessions: trainingSessions(workouts),
+    trainingDays: buildStatistics({workouts,days:[]},'all').trainingDates.length,
+  }), [workouts]);
   useEffect(() => {
     setDrafts(userId ? listWorkoutDrafts(userId) : []);
   }, [userId, view]);
@@ -203,16 +208,16 @@ function App() {
         {view === 'nutrition' && userId && <Suspense fallback={<div className="loading-panel" role="status"><span className="loading-spinner" />{t('Chargement de ton journal nutrition…')}</div>}><Nutrition userId={userId} focusWeight={nutritionWeightFocus} /></Suspense>}
         {(view === 'strength' || view === 'list') && loadingWorkouts && <div className="loading-panel" role="status"><span className="loading-spinner" />{t('Chargement de tes entraînements…')}</div>}
         {(view === 'strength' || view === 'list') && loadError && <p role="alert">{loadError}</p>}
-        {view === 'strength' && userId && !loadingWorkouts && !loadError && <Strength key={userId} initialTab={strengthInitialTab} userId={userId} workouts={workouts} onPendingChange={setStrengthPending} onRecordSession={(workout,week,prescriptionId)=>setSessionEntry({workout,week,prescriptionId})} onRemoveSession={handleRemoveSession} onSaved={saved => {
+        {view === 'strength' && userId && !loadingWorkouts && !loadError && <Suspense fallback={<div className="loading-panel" role="status"><span className="loading-spinner" />{t('Chargement de tes entraînements…')}</div>}><Strength key={userId} initialTab={strengthInitialTab} userId={userId} workouts={workouts} onPendingChange={setStrengthPending} onRecordSession={(workout,week,prescriptionId)=>setSessionEntry({workout,week,prescriptionId})} onRemoveSession={handleRemoveSession} onSaved={saved => {
           setWorkouts(previous => previous.some(workout => workout.id === saved.id)
             ? previous.map(workout => workout.id === saved.id ? saved : workout)
             : [saved, ...previous]);
-        }} />}
+        }} /></Suspense>}
         {view === 'list' && !loadingWorkouts && !loadError && (
           <WorkoutList
-            workouts={workouts.filter(workout => !getStrengthBlock(workout) && !isTrainingSessionRecord(workout))}
-            sessions={trainingSessions(workouts)}
-            trainingDays={buildStatistics({workouts,days:[]},'all').trainingDates.length}
+            workouts={workoutOverview.workouts}
+            sessions={workoutOverview.sessions}
+            trainingDays={workoutOverview.trainingDays}
             onComplete={workout=>setSessionEntry({workout})}
             onRemoveSession={handleRemoveSession}
             onNew={handleNewWorkout}

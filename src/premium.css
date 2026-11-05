@@ -470,7 +470,7 @@
 .premium-app .card-actions .btn-icon { padding:0; }
 .premium-app .nutri-entry-delete { width:40px; min-height:40px; flex-shrink:0; }
 .premium-app .chevron { display:inline-flex; line-height:0; }
-.premium-app button > svg,.premium-app .chevron > svg,.nutri-overlay button > svg { display:block; }
+.premium-app button > svg,.premium-app .chevron > svg,.nutri-overlay button > svg { display:block; flex-shrink:0; }
 .premium-app .nutri-water-actions > button { gap:5px; min-height:44px; }
 .premium-app .nutrition-goals input[type=radio] { width:18px; height:18px; flex:0 0 18px; padding:0; accent-color:var(--action); }
 .premium-app .shell-sidebar,.premium-app .force-exercise-tabs,.premium-app .force-table-scroll,.premium-app .stats-table-wrap,.nutri-overlay .nutri-sheet,.nutri-overlay .nutri-portions { scrollbar-width:thin; scrollbar-color:var(--border) transparent; }

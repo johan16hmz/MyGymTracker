@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { TrainingSession } from '../types';
 import { t, locale, useLanguage, useWeightUnit } from '../i18n';
 import { toDisplayWeight } from '../weightUnits';
@@ -9,10 +9,10 @@ import '../training.css';
 
 export function TrainingHistory({sessions,onRemove}: {sessions:TrainingSession[];onRemove?:(id:string)=>Promise<void>}) {
   useLanguage();const unit=useWeightUnit();const [error,setError]=useState('');const [removing,setRemoving]=useState<string>();
-  const [selected,setSelected]=useState<TrainingSession>();const [limit,setLimit]=useState(20);
+  const [selected,setSelected]=useState<TrainingSession>();const [limit,setLimit]=useState(5);
   const weight=(value:number)=>toDisplayWeight(value,unit).toLocaleString(locale(),{maximumFractionDigits:2});
   const date=(value:string)=>new Date(`${value}T12:00:00`).toLocaleDateString(locale(),{day:'numeric',month:'long',year:'numeric'});
-  const sorted=[...sessions].sort((a,b)=>b.date.localeCompare(a.date) || b.recordedAt.localeCompare(a.recordedAt));
+  const sorted=useMemo(()=>[...sessions].sort((a,b)=>b.date.localeCompare(a.date) || b.recordedAt.localeCompare(a.recordedAt)),[sessions]);
   return <section className="training-history"><header><div><p className="eyebrow">{t('ENTRAÎNEMENTS RÉALISÉS')}</p><h2>{t('Ton historique')}</h2></div><span className="count-pill">{sessions.length}</span></header>
     <p className="training-hint">{t('Les modèles sont réutilisables. Seules les validations et les performances Force comptent comme entraînements.')}</p>
     {error && <p className="training-error" role="alert">{error}</p>}

@@ -1,5 +1,5 @@
 import { t, useLanguage, locale, formatWeight, useWeightUnit } from '../i18n';
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { Workout, Exercise, TrainingSession } from '../types';
 import { TrainingHistory } from './TrainingHistory';
 import { Icon } from './Icon';
@@ -44,7 +44,11 @@ export function WorkoutList({
   const [updateBusy, setUpdateBusy] = useState(false);
   const updateRef = useRef(false);
   const [failedUpdate, setFailedUpdate] = useState<Workout>();
-  const visibleWorkouts = sortWorkoutsByLastModified(localWorkouts).filter(workout => workout.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  const sortedWorkouts = useMemo(() => sortWorkoutsByLastModified(localWorkouts), [localWorkouts]);
+  const visibleWorkouts = useMemo(() => {
+    const search = query.trim().toLocaleLowerCase();
+    return sortedWorkouts.filter(workout => workout.name.toLocaleLowerCase().includes(search));
+  }, [sortedWorkouts, query]);
   const totalSets = workouts.reduce((total, workout) => total + workout.exercises.reduce((sum, ex) => sum + ex.sets.length, 0), 0);
   const days = trainingDays ?? new Set(sessions.map(session => session.date)).size;
 
