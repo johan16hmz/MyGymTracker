@@ -1,134 +1,191 @@
-# MyGymTracker 🏋️
+# MyGymTracker
 
-[![Vercel](https://img.shields.io/badge/d%C3%A9mo-vercel-%23000000)](https://mygymtracker-five.vercel.app/)
+Un journal d’entraînement et de nutrition pour préparer ses séances, enregistrer ses performances et suivre sa progression.
 
-Application web de suivi d'entraînement en salle de sport. Créez, gérez et analysez vos séances de sport directement depuis votre navigateur.
+**Application : [www.my-gym-tracker.app](https://www.my-gym-tracker.app/)**
+
+Interface responsive en français et en anglais, avec choix des unités kg/lb. Les données du compte sont conservées avec Supabase ; les aperçus de développement utilisent des données fictives.
+
+## Sommaire
+
+- [Fonctionnalités](#fonctionnalités)
+- [Comprendre les calculs](#comprendre-les-calculs)
+- [Lancer le projet](#lancer-le-projet)
+- [Vérifier les changements](#vérifier-les-changements)
+- [Structure du projet](#structure-du-projet)
+- [Données et sécurité](#données-et-sécurité)
+- [Déploiement](#déploiement)
+- [Connexion à une IA](#connexion-à-une-ia)
 
 ## Fonctionnalités
 
-- **Authentification** — inscription et connexion par email/mot de passe via Supabase Auth
-- **Création de séances** — ajoutez des exercices, séries, poids et répétitions
-- **Templates prédéfinis** — sélectionnez parmi des templates Push / Pull / Legs avec choix des exercices par groupe musculaire
-- **Liste des séances** — vue carte avec stats, édition en ligne et expansion
-- **Détail d'une séance** — statistiques complètes, grille d'exercices, édition et suppression
-- **Force** — blocs de 4 semaines pour tractions, bench, dips et squat, charges calculées depuis le tableau RPE et historique des performances
-- **Nutrition** — journal responsive des quatre repas, recherche par nom ou marque, portions indicatives, calories/macronutriments/fibres, hydratation et scanner de codes-barres
-- **Interface responsive** — adaptée mobile et desktop
-- **Thème sombre** — design dark mode
+### Séances : des programmes réutilisables
 
-## Utiliser l’espace Force
+- Créer une séance ou partir d’un modèle prédéfini.
+- Définir exercices, séries, charges et répétitions ; modifier rapidement les séries depuis la bibliothèque.
+- Regrouper des exercices équivalents en alternatives, avec leurs propres charges, sans cumuler leurs séries dans le total du programme. Un exercice peut être repris depuis une autre séance.
+- Valider une **séance réalisée**, pour le jour même ou une date passée, sans recréer le programme.
+- Consulter le contenu enregistré dans l’historique. Les cinq entraînements récents sont affichés d’abord ; les précédents restent accessibles.
+- Retrouver les brouillons de création et d’édition conservés sur l’appareil.
 
-Ouvrir **Force**, saisir les 1RM visés et le poids du corps, puis générer un bloc. Les semaines suivent les RPE 7, 8, 8,5 et 9, avec un objectif en 5 reps et en 3 reps pour chaque exercice. Les charges utilisent le tableau fourni, arrondies au plus proche à 2,5 kg pour bench/squat et 1,25 kg pour dips/tractions. Pour les mouvements lestés, le pourcentage s’applique au poids du corps et au lest réunis ; seul le lest externe est affiché.
+Créer un modèle ne compte pas comme un entraînement réalisé. Les anciennes validations sans copie des exercices sont signalées comme telles : leur contenu n’est pas reconstitué depuis le programme actuel.
 
-Les charges prévues peuvent être ajustées. Ajouter les séries réalisées (charge, reps, RPE ressenti et note), puis cliquer sur **Enregistrer le bloc**. La date est automatique. Créer un nouveau bloc conserve les précédents.
+### Force : programmation et performances séparées
 
-Le **nombre de séries** se choisit par exercice à la création, séparément pour le **×3** et le **×5** (3 séries par défaut pour chacun). Ces valeurs initialisent les objectifs correspondants de toutes les semaines et restent modifiables par objectif hebdomadaire dans le bloc. Le récapitulatif indique le format séries × répétitions et chaque objectif affiche les séries réalisées / prévues. Modifier le nombre de séries recalcule sa charge sans effacer les performances ni les autres charges manuelles. Recalculer les charges conserve les nombres de séries choisis.
+- Blocs de **1 à 24 semaines**, avec un RPE choisi par semaine.
+- Mouvements : tractions, bench, dips, squat, soulevé de terre et muscle-up.
+- **1 à 8 séances par exercice et par semaine**, avec **1 à 10 séries** et **1 à 12 répétitions** par séance.
+- Bench classique, Larsen ou tempo **3-1-1-0**, avec coefficient réglable.
+- Modification des séances d’un bloc existant et de leurs coefficients. Le panneau **Mes séances par semaine** est replié par défaut.
+- Ajustement d’une charge prévue, enregistré en quittant le champ ou avec Entrée ; recalcul depuis les réglages de l’exercice.
+- Saisie des performances réellement réalisées : date, charge, répétitions, note et RPE facultatif.
+- Enregistrement des **1RM réellement testés** dans l’onglet **Tests 1RM**.
 
-La correction du volume est une estimation réglable, avec une base de 3 séries : chaque série supplémentaire retire par défaut 1 % de la charge théorique avant arrondi (5 séries : −2 %). Avec 1 ou 2 séries, aucune hausse automatique. Pour les mouvements lestés, la correction s'applique à la charge totale, puis le poids du corps est soustrait. Le réglage **Réduction par série au-delà de 3 (%)** accepte de 0 à 5 % par exercice, via **Recalculer les charges**. Ce coefficient est un choix de programmation, pas une formule garantissant le RPE ; il est à ajuster selon les performances et le ressenti. Les anciens blocs utilisent 3 séries et gardent leurs charges jusqu'à modification ou recalcul. Au-delà de 3 séries, l'arrondi peut donner la même charge sur plusieurs semaines afin de préserver la réduction.
+Un recalcul du programme ne réécrit pas les entraînements enregistrés. Les variantes ont des identifiants distincts pour ne pas confondre leurs performances avec celles du bench classique.
 
-À **0 % de réduction**, les charges et les ajustements d'arrondi suivent exactement le calcul d'origine, quel que soit le nombre de séries choisi, y compris s'il varie entre semaines. Seule une réduction de charge effectivement active suspend l'ajustement des doublons. Pour rétablir les charges d'un bloc déjà calculé, régler la réduction à 0 puis cliquer sur **Recalculer les charges** ; les nombres de séries restent conservés.
+### Nutrition : journal, habitudes et objectifs
 
-Les blocs sont stockés dans la table Supabase `workouts`, dans le JSON `exercises[].strengthBlock`. Ils utilisent les permissions du compte existant et sont exclus de la liste des séances ordinaires. Aucune migration SQL n’est nécessaire.
+- Journal daté : petit-déjeuner, déjeuner, en-cas et dîner.
+- Recherche par nom ou marque dans les aliments courants ANSES-CIQUAL 2025 et les produits Open Food Facts.
+- Scan de codes-barres avec autorisation caméra, saisie du code ou création manuelle d’un aliment.
+- Portions proposées, quantités en g/ml, calories, protéines, glucides, lipides et fibres. Les valeurs inconnues sont signalées.
+- Filtre **Récents** affiché par défaut et historique alimentaire avec marques et dernières portions.
+- Après un ajout, retour à la sélection du même repas pour continuer rapidement.
+- **Repas enregistrés** : sauvegarder un déjeuner habituel, puis ajouter tous ses aliments en une fois. Les modèles sont modifiables et archivables, sans changer les anciennes journées.
+- Hydratation, pesées datées et suivi des pas.
+- Profil avec objectif, poids, taille, âge, formule homme/femme et activité quotidienne et sportive.
+- Objectif de poids avec date libre ou raccourcis **1, 2, 4, 6, 8 ou 12 mois**.
+- Macros affichées sous la forme **consommé / cible**.
 
-Les séances ordinaires s'affichent par dernière modification enregistrée, y compris après rechargement et lors d'une édition rapide des séries. La date de modification est conservée dans `exercises[].workoutUpdatedAt`, dans le JSON existant, sans migration SQL. Les séances sans cette information utilisent leur date de création, puis leur date d'entraînement.
+**Apple Santé n’est pas activé sur le déploiement actuel.** Un navigateur ne lit pas directement HealthKit : l’intégration prévue nécessite une configuration Supabase et un Raccourci autorisé sur l’iPhone. Voir [le guide Santé](supabase/NUTRITION_HEALTH.md). Un déploiement du frontend seul ne suffit pas à l’activer.
 
-Vérification locale : `node --test tests/strength.test.mjs`, puis `npm.cmd run build`.
+### Statistiques et export
 
-## Utiliser l’espace Nutrition
+- Périodes : 4 semaines, 12 semaines, 6 mois ou tout l’historique.
+- Courbes des charges réalisées en Force, par exercice et nombre de répétitions.
+- Courbes distinctes des **1RM testés** et **1RM estimés**.
+- Évolution du poids et moyenne des pesées disponibles sur les **7 derniers jours**, sans inventer les jours manquants.
+- Régularité, jours d’entraînement, semaines actives, séries, records et volume de Force.
+- Export local **Excel `.xlsx`** sur la période sélectionnée ; aucun fichier n’est envoyé à un serveur.
 
-Ouvrir **Nutrition**, renseigner l’objectif (perte, maintien ou gain), le poids actuel et visé, l’âge, la taille, la formule homme ou femme et l’activité. L’objectif calorique est une **estimation pour adultes** basée sur l’[équation de Mifflin–St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/) et des facteurs approximatifs. Sans échéance, l’application garde un écart modéré d’environ 10 %, limité à 300 kcal. Une date cible facultative peut adapter cet ajustement de départ au rythme demandé (voir ci-dessous), sans prédire le poids atteint. Pour la perte, le calcul conserve un plancher de 1 200 kcal/jour ou le métabolisme de base estimé si supérieur, et demande un avis professionnel si le maintien est déjà trop bas. Ces limites ne garantissent pas des apports adaptés à chaque personne. L’objectif peut être ajusté manuellement.
+Les charges planifiées ne sont pas des performances. Les séances ordinaires alimentent la régularité ; les courbes de charges et les records de Force reposent sur les performances Force et les tests correspondants.
 
-Le journal permet d’ajouter des aliments au petit-déjeuner, déjeuner, en-cas et dîner pour chaque date. La recherche automatique par nom ou marque combine les aliments courants [ANSES-CIQUAL 2025](https://doi.org/10.57745/RDMHWY) et les produits [Open Food Facts](https://world.openfoodfacts.org/) (ODbL). La pertinence et le type du produit priment sur la complétude de sa fiche : un nectar de banane est distingué du fruit frais. Les marques sont affichées et les valeurs absentes doivent être complétées avec l’étiquette, jamais inventées.
+## Comprendre les calculs
 
-Les portions usuelles ou celles de l’étiquette sont proposées, sans prescription. Saisir une quantité en g ou ml recalcule les calories, protéines, glucides, lipides et fibres. Les fibres inconnues restent signalées comme manquantes. On peut modifier ou retirer une ligne et suivre l’hydratation. La caméra, après autorisation de l’utilisateur, lit les codes-barres EAN/UPC et les QR codes contenant un lien produit Open Food Facts ; les images restent sur l’appareil. La saisie manuelle du code et des valeurs reste disponible.
+### Charges de Force
 
-Profil et journées sont stockés dans la table Supabase `workouts` avec des marqueurs dédiés dans `exercises`, et exclus de la liste des séances. Ils utilisent les permissions du compte existant ; aucune migration SQL n’est nécessaire pour les repas. Le proxy `/api/food` ajoute un User-Agent identifiable pour Open Food Facts. En local, Vite fournit le même backend.
+Les charges combinent le 1RM visé, le tableau RPE/répétitions, une correction de volume réglable et l’arrondi au pas du mouvement. Pour les exercices lestés, le calcul utilise poids du corps + lest, puis retire le poids du corps pour afficher le lest ajouté.
 
-### Repas enregistrés
+Pour les variantes du bench, le coefficient réduit la base utilisée **avant le calcul RPE** : **70 % ne signifie donc pas forcément 70 kg sur la barre pour un 1RM classique de 100 kg**. À 4 répétitions et RPE 9, cela donne `100 × 0,70 × 0,863 = 60,41 kg`, puis un arrondi à 60 kg pour trois séries.
 
-Dans chaque repas du journal, **Enregistrer ce repas** crée un modèle nommé à partir des aliments affichés, avec leurs marques et quantités. L’enregistrement du modèle ne rajoute pas ces aliments au journal. **Repas enregistrés** permet ensuite de chercher un modèle et d’ajouter tous ses aliments en une fois au repas et à la date sélectionnés, sans remplacer les entrées existantes. Chaque réutilisation reçoit de nouveaux identifiants ; une reprise après erreur réutilise les mêmes identifiants pour éviter les doublons.
+Les valeurs initiales Larsen (80 %) et tempo (67,5 %) sont des repères applicatifs ajustables, pas des conversions individuelles validées. La correction de volume part de 3 séries : par défaut, chaque série supplémentaire retire 1 % avant arrondi ; 1 ou 2 séries n’augmentent pas automatiquement la charge.
 
-Les modèles sont modifiables (nom, quantités, retrait d’aliments) et archivables, avec restauration possible. Ils conservent une copie indépendante des aliments et n’altèrent jamais les journées déjà consommées. Chaque modèle utilise une ligne propriétaire de `workouts` nommée `__nutrition_meal__`, dans `exercises[].nutritionMeal`, distincte du profil et des journées. Les lectures paginées et mises à jour sont filtrées par compte ; ces lignes ne figurent ni dans les séances ni dans les statistiques sportives. Aucune migration ou nouvelle permission n’est nécessaire.
+Le 1RM estimé utilise Epley sur les séries de 1 à 10 répétitions ; à une répétition, la charge réalisée est conservée. Pour le lest, une valeur de poids du corps datée est nécessaire. Une estimation n’est pas un 1RM testé et ne garantit pas une performance.
 
-Les fenêtres Nutrition sont rendues directement dans le corps de la page. Pendant leur ouverture, la page est immobilisée avec sa position conservée ; le défilement reste dans la fenêtre, y compris à ses limites. La fermeture restaure la position et le focus. Aperçu sans accès au compte : `http://127.0.0.1:5173/tests/nutrition-history-preview.html`.
+### Objectifs nutritionnels
 
-La réception automatique des pas Apple Santé **reste désactivée** à la demande de Johan. Son activation ultérieure nécessite une migration Supabase approuvée et un Raccourci autorisé sur son iPhone ; un site web ne lit pas directement HealthKit. Voir `supabase/NUTRITION_HEALTH.md`. L’ajustement calorique optionnel ne compte que les pas au-delà du seuil d’activité habituel et reste une estimation.
+Les calories et macros sont des **estimations pour adultes**, pas une prescription médicale. Le calcul utilise Mifflin–St Jeor, l’activité renseignée, l’objectif et, s’il existe, le délai restant. Les ajustements sont plafonnés ; une échéance ne garantit ni un poids atteint ni une prise de muscle.
 
-Vérification locale : `node --test tests/nutrition.test.mjs`, puis `npm.cmd run build`.
+Le poids de référence du recalcul est choisi dans cet ordre :
 
-## Utiliser les Statistiques
+1. Moyenne des pesées disponibles sur les 7 derniers jours.
+2. Dernière pesée enregistrée si cette période est vide.
+3. Poids du profil en l’absence de pesée.
 
-- Les courbes Force utilisent uniquement les séries réalisées, par exercice et nombre de répétitions. Les charges prévues n’y sont pas comptées ; les exercices lestés affichent le lest externe.
-- Les périodes disponibles sont 4 semaines, 12 semaines, 6 mois et tout l’historique.
-- Dans Nutrition, « Ma pesée » enregistre le poids de la journée. Les sauvegardes du profil conservent aussi leur poids daté. Les anciens poids sans date ne sont pas inventés sur une courbe. Une pesée ne modifie pas l’objectif calorique.
-- Les séances enregistrées sont des modèles réutilisables. « Séance réalisée » valide un entraînement du jour ou passé sans modifier ni dupliquer le modèle. Sa création seule ne compte plus comme un entraînement.
-- Dans Force, « Saisir mes performances Force » enregistre immédiatement les séries sélectionnées avec leur date, leurs charges, leurs répétitions et un RPE facultatif. Les validations sont indépendantes des blocs : recalculer ou modifier un programme ne réécrit pas les performances. Les anciennes séries déjà enregistrées restent incluses.
-- La régularité compte les jours d’entraînement uniques des validations et des performances Force, avec les semaines partielles indiquées. Seule Force alimente les courbes de charges, records et volumes.
-- La courbe de 1RM estimé utilise la meilleure estimation Epley de chaque date sur les séries Force de 1 à 10 répétitions. Une répétition conserve la charge réalisée ; le RPE n’est pas utilisé. Pour un exercice lesté, la formule utilise poids du corps + lest puis retire le poids du corps. Sans poids du corps enregistré pour cette date (performance ou Nutrition), la série est exclue de l’estimation, pas de l’historique des charges. C’est un repère indicatif, pas un maximum testé. Référence de formule : [étude de comparaison des estimations 1RM](https://sportrxiv.org/index.php/server/preprint/download/768/1661).
-- « Exporter en Excel » télécharge localement un `.xlsx` avec Synthèse, Force, Pesées, Semaines et Séances, sur la période choisie et pour tous les exercices. Les dates et les nombres restent typés ; aucun fichier n’est envoyé à un serveur.
-- Aperçu de développement, données fictives : `http://127.0.0.1:5173/tests/statistics-preview.html` après `npm run dev`. Aucun accès Santé n’est activé.
-- Aperçu interactif des validations, de Force et du 1RM : `http://127.0.0.1:5173/tests/training-preview.html`. Les ajouts et suppressions y restent en mémoire, sans connexion à Supabase.
-- Force : la saisie d’une charge prévue conserve le focus et accepte point/virgule. Elle est enregistrée en quittant le champ ou avec Entrée. Les changements du 1RM visé / poids du corps sont enregistrés avec « Recalculer et enregistrer » ; les échecs conservent les modifications à réessayer.
-- Nutrition : « Historique alimentaire » retrouve tous les journaux enregistrés du compte, avec recherche nom/marque, dernière quantité et fréquence. La réutilisation crée une nouvelle entrée après confirmation, sans modifier l’ancien repas. Aperçu isolé : `http://127.0.0.1:5173/tests/nutrition-history-preview.html`.
-- Les ajouts d’aliments reviennent à la sélection du même repas, sur « Récents » (premier filtre et sélection par défaut). « Terminer l’ajout » ferme cette sélection ; modifier une entrée conserve le comportement d’édition. Chaque nouveau brouillon reçoit un ID, conservé lors d’une reprise après erreur et renouvelé uniquement après succès.
-- Les macros affichent consommé / cible (g), avec progression par rapport à la cible. Elles sont estimées depuis l’objectif, le poids et le volume d’entraînement, sans saisie de macros. Les protéines utilisent des coefficients applicatifs de 1,2 à 2 g/kg, plafonnés à 35 % de l’énergie ; lipides 30 % avec entraînement régulier, 35 % avec 0–1 séance ; glucides sur l’énergie restante. Il s’agit d’heuristiques explicites, pas d’une formule clinique validée ni d’une garantie de prise de muscle. [ISSN : protéines](https://link.springer.com/article/10.1186/s12970-017-0177-8), [ISSN : nutrition sportive](https://link.springer.com/article/10.1186/s12970-018-0242-y).
-- Le profil enrichi sépare l’activité hors sport (facteurs applicatifs 1,2 / 1,35 / 1,5 / 1,7) du nombre exact, de la durée et du type des séances. Maintien estimé = Mifflin–St Jeor × facteur quotidien + dépense nette moyenne hebdomadaire `(MET − 1) × kg × heures × séances / 7` ; MET de départ : musculation classique 3,5, vigoureuse 6, cardio modéré 5, mixte 5. Les valeurs sont approximatives et à confronter à l’évolution réelle. Les anciens profils non complétés gardent leur ancien calcul calorique ; aucun mode de vie n’est déduit automatiquement. [Compendium 2024](https://pacompendium.com/conditioning-exercise/).
-- Date souhaitée : raccourcis de 1 / 2 / 4 / 6 / 8 / 12 mois calendaires ou date libre, jusqu’à 36 mois. Les fins de mois sont ajustées au dernier jour valide (31 janvier + 1 mois = fin février). Le temps restant et le rythme demandé sont affichés en mois et kg/mois ; les mois incomplets utilisent la fraction de l’intervalle calendaire restant. La date absolue est sauvegardée : réouvrir le profil ou changer le poids ne redémarre pas le délai. Le calcul interne conserve le rythme hebdomadaire `abs(poids visé − actuel) × 7 / jours restants`, puis l’heuristique de départ `maintien × (rythme hebdomadaire / poids actuel) × 20`, plafonnée à 10 % du maintien en gain, 20 % en perte, 500 kcal/jour, au plancher de perte et à l’ajustement correspondant au rythme maximal. Ce coefficient **applicatif non validé cliniquement** ne convertit pas des calories en kilos ni ne reproduit le modèle dynamique du [NIDDK](https://www.niddk.nih.gov/health-information/weight-management/body-weight-planner). Les macros suivent l’objectif calorique résultant. Alerte si le rythme dépasse 0,5 % du poids/semaine en gain, 1 % ou 0,9 kg/semaine en perte, ou si l’ajustement doit être plafonné : ces seuils conservateurs ne valident pas la faisabilité du délai. Une date dépassée ramène la proposition au maintien estimé et invite à modifier le profil ; aucun rattrapage automatique. Un objectif calorique manuel reste prioritaire. La date est une préférence, jamais une promesse de gain musculaire ou de perte de poids. [Étude sur les surplus](https://link.springer.com/article/10.1186/s40798-023-00651-y), [CDC : progression graduelle](https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html).
+Un objectif calorique manuel reste prioritaire. Les explications détaillées sont présentées dans le profil et le journal ; les valeurs alimentaires doivent être vérifiées avec l’étiquette si nécessaire.
 
-## Stack technique
+## Lancer le projet
 
-| Technologie | Rôle |
-|---|---|
-| [Vite 8](https://vitejs.dev/) | Build tool |
-| [React 19](https://react.dev/) | UI |
-| [TypeScript 6](https://www.typescriptlang.org/) | Typage |
-| [Supabase](https://supabase.com/) | Backend (auth + base de données) |
-| [Recharts](https://recharts.org/) | Graphiques |
-| [Vercel](https://vercel.com/) | Déploiement |
+### Prérequis
 
-👉 **App en ligne :** [mygymtracker-five.vercel.app](https://mygymtracker-five.vercel.app/)
+- Node.js compatible avec Vite 8, par exemple Node **22.12 ou plus récent dans la branche 22**.
+- npm et un projet Supabase configuré pour utiliser les données d’un compte.
 
-## Utiliser MyGymTracker avec une IA (MCP)
+```sh
+npm ci
+```
 
-Le dossier `mcp-server` contient un serveur MCP local. Il permet à une IA compatible MCP de se connecter avec un compte MyGymTracker, lire les séances et statistiques, créer/modifier/supprimer des séances et gérer les blocs Force.
+Créer un fichier `.env.local` à la racine avec les valeurs de son projet :
 
-```bash
-cd mcp-server
-npm install
+```dotenv
+VITE_SUPABASE_URL=https://<projet>.supabase.co
+VITE_SUPABASE_ANON_KEY=<cle-publique-anon-du-projet>
+VITE_APP_URL=http://127.0.0.1:5173
+```
+
+Ces variables `VITE_` sont publiques dans le navigateur. **Ne jamais y mettre de clé `service_role`, de clé secrète ni de mot de passe.** Le fichier `.env.local` est ignoré par Git.
+
+```sh
+npm run dev
+```
+
+Ouvrir l’URL affichée par Vite, généralement `http://localhost:5173`. Utiliser une origine cohérente avec `VITE_APP_URL` et les URL autorisées dans Supabase Auth pour tester confirmation d’inscription et récupération de mot de passe.
+
+### Aperçus sans compte
+
+Après lancement du serveur :
+
+- [Interface complète](http://127.0.0.1:5173/tests/premium-preview.html).
+- [Nutrition et repas enregistrés](http://127.0.0.1:5173/tests/nutrition-history-preview.html).
+- [Force et entraînements](http://127.0.0.1:5173/tests/training-preview.html).
+- [Statistiques](http://127.0.0.1:5173/tests/statistics-preview.html).
+
+Ces pages utilisent des données fictives et des modifications en mémoire, sans modifier le compte. Certaines fonctions externes nécessitent un accès réseau ou une autorisation du navigateur. La caméra nécessite une origine sécurisée ou locale compatible.
+
+## Vérifier les changements
+
+```sh
+# Tests automatisés
+node --test tests/*.test.mjs
+
+# Vérification TypeScript et compilation de production
 npm run build
+
+# Compilation du serveur MCP, si concerné
+npm --prefix mcp-server run build
+
+# Prévisualisation du frontend compilé
+npm run preview
 ```
 
-Ajoute ensuite ce serveur dans la configuration MCP de ton client IA :
+Sous PowerShell, utiliser `npm.cmd` si l’exécution de `npm.ps1` est bloquée. Le test facultatif de base Santé peut être ignoré si son environnement PGlite n’est pas disponible. `npm run preview` sert le frontend compilé, pas les fonctions serveur Vercel ; le serveur de développement fournit le proxy alimentaire `/api/food`.
 
-```json
-{
-  "mcpServers": {
-    "mygymtracker": {
-      "command": "node",
-      "args": ["C:/Users/johan/Documents/projets_perso/MyGymTracker/mcp-server/dist/index.js"]
-    }
-  }
-}
-```
+## Structure du projet
 
-Une fois le serveur chargé, utilise l’outil `auth_login` avec l’e-mail et le mot de passe de ton compte. Consulte `mcp-server/README.md` pour la liste complète des outils.
+| Dossier | Contenu |
+| --- | --- |
+| `src/components/` | Écrans et composants React |
+| `src/strength.ts`, `src/nutrition.ts`, `src/statistics.ts` | Calculs et règles métier |
+| `src/*Service.ts` | Accès aux données |
+| `src/premium.css` et feuilles spécialisées | Identité visuelle et responsive |
+| `api/` | Fonctions serveur : aliments, MCP, connexion MCP et réception des pas |
+| `tests/` | Tests automatisés, jeux de données et aperçus isolés |
+| `supabase/` | Scripts de sécurité, intégration Santé et modèles d’e-mails |
+| `mcp-server/` | Serveur MCP local et logique partagée avec l’API distante |
 
-### Connexion MCP distante sur Vercel
+Stack : **React 19, TypeScript 6, Vite 8, Supabase, Recharts, ExcelJS et ZXing**. Hébergement : **Vercel**.
 
-Le même serveur est également disponible en HTTP à l’adresse `https://mygymtracker-five.vercel.app/api/mcp`.
-Pour obtenir un jeton Supabase, envoie ton e-mail et ton mot de passe à `https://mygymtracker-five.vercel.app/api/mcp-login`, puis configure ce jeton dans ton client MCP :
+## Données et sécurité
 
-```json
-{
-  "mcpServers": {
-    "mygymtracker": {
-      "url": "https://mygymtracker-five.vercel.app/api/mcp",
-      "headers": {
-        "Authorization": "Bearer TON_JETON_SUPABASE"
-      }
-    }
-  }
-}
-```
+La table `workouts` conserve les programmes et des enregistrements JSON dédiés aux blocs Force, entraînements réalisés, tests 1RM, profil nutritionnel, journées et repas enregistrés. Ces enregistrements techniques sont exclus de la bibliothèque des séances ordinaires.
 
-Le jeton est temporaire et doit être renouvelé lorsqu’il expire. Ne mets jamais ton mot de passe dans le fichier de configuration MCP.
+Les règles de propriété doivent être appliquées côté base avec **RLS** : le filtrage dans l’interface ne suffit pas. Les scripts SQL ne doivent pas être exécutés aveuglément sur une base existante. Les brouillons locaux sont liés au compte et à l’appareil ; ils ne remplacent pas une sauvegarde serveur.
+
+- [Politique de sécurité et vérifications](SECURITY.md).
+- [Configuration des e-mails](supabase/email-templates/README.md).
+- [Intégration Santé et permissions spécifiques](supabase/NUTRITION_HEALTH.md).
+- Données alimentaires : [ANSES-CIQUAL 2025](https://doi.org/10.57745/RDMHWY) et [Open Food Facts](https://world.openfoodfacts.org/).
+
+## Déploiement
+
+Le projet utilise l’intégration GitHub → Vercel : les changements envoyés sur la branche de production `main` déclenchent un déploiement. `vercel.json` définit la compilation et les en-têtes de sécurité.
+
+Configurer les variables publiques du projet sur Vercel, avec `VITE_APP_URL=https://www.my-gym-tracker.app` en production. Toute modification de variable de compilation nécessite un nouveau déploiement. Les URL de redirection Supabase Auth et le fournisseur d’e-mails se configurent séparément.
+
+Pour réutiliser ce dépôt avec un autre projet Supabase, adapter aussi les domaines autorisés par la politique CSP de `vercel.json`. Aucun secret ne doit être ajouté aux sources ni aux fichiers publiés.
+
+## Connexion à une IA
+
+Le projet fournit un serveur **MCP local** et un endpoint distant `/api/mcp`. Ils permettent à un client compatible de consulter et, selon l’outil appelé, modifier les données du compte authentifié.
+
+Voir [le README du serveur MCP](mcp-server/README.md) pour l’installation, les outils et la configuration. Les jetons sont temporaires et sensibles : ne pas les committer, les publier ni les inclure dans des captures d’écran. Ne jamais stocker le mot de passe dans la configuration du client MCP.
