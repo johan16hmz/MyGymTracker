@@ -1,4 +1,10 @@
 .force-session-manager { margin:20px 0; padding:20px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.force-session-summary { display:flex; align-items:center; gap:10px; min-height:32px; cursor:pointer; list-style:none; font-size:.95rem; font-weight:600; }
+.force-session-summary::-webkit-details-marker { display:none; }
+.force-session-summary > svg { margin-left:auto; flex-shrink:0; transition:transform .15s; }
+.force-session-manager[open] > .force-session-summary { margin-bottom:18px; }
+.force-session-manager[open] > .force-session-summary > svg { transform:rotate(180deg); }
+.force-session-summary:focus-visible { outline:2px solid var(--text); outline-offset:5px; border-radius:4px; }
 .force-targets.force-custom-session-targets { grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); align-items:start; }
 .force-targets .force-block-session-picker input { font-size:16px; font-weight:400; letter-spacing:0; margin:0; width:100%; min-width:0; }
 .force-block-session-picker { min-width:0; margin-top:18px; padding-top:18px; border-top:1px solid var(--border); }

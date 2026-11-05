@@ -48,6 +48,9 @@ test('a saved tempo block visibly exposes coefficient editing and Apply to block
   const html=renderToStaticMarkup(createElement(StrengthSessions,{block,exercise:block.exercises[0],disabled:false,onSave:async()=>true}));
   assert.match(html,/Coefficient de charge \(%\)/);assert.match(html,/Appliquer au bloc/);assert.match(html,/>Modifier<|>Modifier<\/button>/);
   assert.match(html,/force-coefficient-editor/);assert.doesNotMatch(html,/<fieldset disabled/);
+  assert.match(html,/<details class="force-session-manager"/);
+  assert.match(html,/<summary class="force-session-summary">/);
+  assert.doesNotMatch(html,/<details[^>]*class="force-session-manager"[^>]*\sopen(?:[\s=>])/);
 });
 test('actual block creation renders per-exercise frequency, sets, reps and bench variant selectors instead of fixed x3/x5 fields',()=>{
   const html=renderToStaticMarkup(createElement(Strength,{userId:'render-only',workouts:[],onSaved(){},onPendingChange(){}}));
