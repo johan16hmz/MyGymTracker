@@ -296,7 +296,7 @@ mcp.registerTool('profile_get', {
 }, async () => {
   try {
     const { client, userId, user } = await requireAuth();
-    const { data, error } = await client.from('users').select('*').eq('id', userId).maybeSingle();
+    const { data, error } = await client.from('users').select('id,email,username,created_at').eq('id', userId).maybeSingle();
     if (error) throw new Error(error.message);
     return result({ auth: { id: user.id, email: user.email }, profile: data });
   } catch (error) {
@@ -310,7 +310,7 @@ mcp.registerTool('profile_update', {
 }, async ({ username }) => {
   try {
     const { client, userId } = await requireAuth();
-    const { data, error } = await client.from('users').update({ username }).eq('id', userId).select('*').single();
+    const { data, error } = await client.from('users').update({ username }).eq('id', userId).select('id,email,username,created_at').single();
     if (error) throw new Error(error.message);
     return result(data);
   } catch (error) {

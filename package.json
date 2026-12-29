@@ -15,7 +15,12 @@
     "typescript": "~6.0.2",
     "vite": "^8.0.4"
   },
-  "overrides": { "exceljs": { "uuid": "^11.1.1" } },
+  "overrides": {
+    "exceljs": {
+      "uuid": "^11.1.1",
+      "unzipper": "0.12.5"
+    }
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.31.0",
     "@supabase/supabase-js": "^2.107.0",
@@ -25,6 +30,6 @@
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "recharts": "^3.8.1",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   }
 }

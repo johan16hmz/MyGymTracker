@@ -145,7 +145,7 @@ function registerTools(server: McpServer, client: SupabaseClient, user: User) {
     inputSchema: {},
   }, async () => {
     try {
-      const { data, error } = await client.from('users').select('*').eq('id', user.id).maybeSingle();
+      const { data, error } = await client.from('users').select('id,email,username,created_at').eq('id', user.id).maybeSingle();
       if (error) throw new Error(error.message);
       return result({ auth: { id: user.id, email: user.email }, profile: data });
     } catch (error) { return toolError(error); }
@@ -156,7 +156,7 @@ function registerTools(server: McpServer, client: SupabaseClient, user: User) {
     inputSchema: { username: z.string().trim().min(1).max(100) },
   }, async ({ username }) => {
     try {
-      const { data, error } = await client.from('users').update({ username }).eq('id', user.id).select('*').single();
+      const { data, error } = await client.from('users').update({ username }).eq('id', user.id).select('id,email,username,created_at').single();
       if (error) throw new Error(error.message);
       return result(data);
     } catch (error) { return toolError(error); }
