@@ -30,6 +30,14 @@ export function setWeightUnit(next: WeightUnit) { weightUnit = next; try { local
 export function useWeightUnit() { return useSyncExternalStore(listener => { unitListeners.add(listener); return () => unitListeners.delete(listener); }, () => weightUnit); }
 export function formatWeight(value: number) { const converted = weightUnit === 'lb' ? value * 2.2046226218 : value; return `${Math.round(converted * 10) / 10} ${weightUnit}`; }
 export const english: Record<string, string> = {
+  "Supprimer le bloc":"Delete block", "Bloc supprimé.":"Block deleted.",
+  "Supprimer définitivement ce bloc ?":"Permanently delete this block?",
+  "Les performances intégrées à ce bloc seront aussi supprimées.":"Performances embedded in this block will also be deleted.",
+  "Les entraînements enregistrés séparément seront conservés.":"Separately logged workouts will be kept.",
+  "Modifier le bloc":"Edit block", "Calcul des charges":"Load calculation", "Performances archivées":"Archived performances",
+  "Enregistrer les modifications":"Save changes",
+  "Retirer les éléments supprimés du programme ? Les performances réalisées resteront dans ton historique.":"Remove these items from the program? Logged performances will stay in your history.",
+  "Vérifie les charges, les répétitions et le poids du corps.":"Check the loads, repetitions and body weight.",
   ...nutritionEnglish,
   ...statisticsEnglish,
   ...trainingEnglish,

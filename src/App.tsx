@@ -114,11 +114,19 @@ function App() {
     }
   };
 
-  const handleDeleteWorkout = async (id: string) => {
-    const result = await deleteWorkout(id);
-    if (result.success) {
+  const removeRecord = async (id: string) => {
+    if (!userId || savingWorkout) throw new Error(t('Suppression impossible.'));
+    setSavingWorkout(true);
+    try {
+      const result = await deleteWorkout(id, userId);
+      if (!result.success || activeUserId.current !== userId) throw new Error(t('Suppression impossible.'));
       setWorkouts(prev => prev.filter(w => w.id !== id));
-    }
+    } finally { setSavingWorkout(false); }
+  };
+
+  const handleDeleteWorkout = async (id: string) => {
+    try { await removeRecord(id); }
+    catch { alert(t('Suppression impossible.')); return; }
     setView('list');
     setSelectedWorkout(null);
   };
@@ -208,7 +216,7 @@ function App() {
         {view === 'nutrition' && userId && <Suspense fallback={<div className="loading-panel" role="status"><span className="loading-spinner" />{t('Chargement de ton journal nutrition…')}</div>}><Nutrition userId={userId} focusWeight={nutritionWeightFocus} /></Suspense>}
         {(view === 'strength' || view === 'list') && loadingWorkouts && <div className="loading-panel" role="status"><span className="loading-spinner" />{t('Chargement de tes entraînements…')}</div>}
         {(view === 'strength' || view === 'list') && loadError && <p role="alert">{loadError}</p>}
-        {view === 'strength' && userId && !loadingWorkouts && !loadError && <Suspense fallback={<div className="loading-panel" role="status"><span className="loading-spinner" />{t('Chargement de tes entraînements…')}</div>}><Strength key={userId} initialTab={strengthInitialTab} userId={userId} workouts={workouts} onPendingChange={setStrengthPending} onRecordSession={(workout,week,prescriptionId)=>setSessionEntry({workout,week,prescriptionId})} onRemoveSession={handleRemoveSession} onSaved={saved => {
+        {view === 'strength' && userId && !loadingWorkouts && !loadError && <Suspense fallback={<div className="loading-panel" role="status"><span className="loading-spinner" />{t('Chargement de tes entraînements…')}</div>}><Strength onDeleteBlock={removeRecord} key={userId} initialTab={strengthInitialTab} userId={userId} workouts={workouts} onPendingChange={setStrengthPending} onRecordSession={(workout,week,prescriptionId)=>setSessionEntry({workout,week,prescriptionId})} onRemoveSession={handleRemoveSession} onSaved={saved => {
           setWorkouts(previous => previous.some(workout => workout.id === saved.id)
             ? previous.map(workout => workout.id === saved.id ? saved : workout)
             : [saved, ...previous]);

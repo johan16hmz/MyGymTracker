@@ -30,7 +30,7 @@ export function strengthLogs(workouts: Workout[], today = localDate()): Strength
   const logs: StrengthLog[] = [];
   for (const workout of workouts) {
     const block = workout.exercises.find(exercise => exercise.strengthBlock)?.strengthBlock;
-    for (const exercise of block?.exercises ?? []) for (const row of exercise.prescriptions) {
+    for (const exercise of [...block?.exercises ?? [], ...block?.archivedExercises ?? []]) for (const row of exercise.prescriptions) {
       // A prescription is a plan, not a completed set. Only performances count.
       for (const performance of row.performances ?? []) {
         if (typeof performance.date !== 'string' || !validDate(performance.date.slice(0, 10)) || !Number.isFinite(Date.parse(performance.date))) continue;

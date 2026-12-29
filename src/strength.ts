@@ -101,6 +101,7 @@ export interface StrengthExercise {
   prescriptions: StrengthPrescription[];
 }
 export interface StrengthBlock {
+  archivedExercises?: StrengthExercise[];
   version: 1;
   bodyWeight?: number;
   weekRpes?: number[];
@@ -110,6 +111,51 @@ export interface StrengthBlock {
 
 export function strengthSessionKey(row: StrengthPrescription): string {
   return row.sessionId ?? `legacy:${row.reps}`;
+}
+
+export function blockSessionSettings(exercise: StrengthExercise): StrengthSessionConfig[] {
+  return strengthSessionPlans(exercise).map(({row}) => ({
+    variant: row.variant ?? 'standard', variantPercent: strengthVariantPercent(exercise, row),
+    reps: row.reps, sets: row.sets ?? DEFAULT_STRENGTH_SETS,
+  }));
+}
+
+// The builder edits recurring sessions by position. Keep the identity of each
+// retained week and slot, including overrides that differ from week one.
+export function reviseStrengthBlock(original: StrengthBlock, draft: StrengthBlock): StrengthBlock {
+  const retained = new Set<string>();
+  const exercises = draft.exercises.map(ex => {
+    const old = original.exercises.find(item => item.id === ex.id);
+    if (!old) return ex;
+    const plans = strengthSessionPlans(old);
+    const slots = strengthSessionPlans(ex);
+    const unchanged = new Map<string, number>();
+    const prescriptions = ex.prescriptions.map(row => {
+      const slot = slots.findIndex(item => item.id === strengthSessionKey(row));
+      const plan = plans[slot];
+      if (!plan) return row;
+      const prior = old.prescriptions.find(item => item.week === row.week && strengthSessionKey(item) === plan.id);
+      const sessionId = plan.id;
+      if (!prior) return {...row, sessionId};
+      const sets = row.sets === (plan.row.sets ?? DEFAULT_STRENGTH_SETS) ? prior.sets : row.sets;
+      const sameMovement = (prior.variant ?? 'standard') === row.variant;
+      if (!sameMovement) return {...row, sets, sessionId};
+      retained.add(prior.id);
+      if (old.target === ex.target && (!ex.weighted || original.bodyWeight === draft.bodyWeight)
+        && prior.rpe === row.rpe && prior.reps === row.reps && prior.sets === sets
+        && strengthVariantPercent(old, prior) === row.variantPercent) unchanged.set(prior.id, prior.weight);
+      return {...row, sets, sessionId, id: prior.id, performances: prior.performances};
+    });
+    const next = {...old, ...ex, setReductionPercent: old.setReductionPercent, prescriptions};
+    return {...next, prescriptions: planStrengthLoads(next, draft.bodyWeight).map(row =>
+      ({...row, weight: unchanged.get(row.id) ?? row.weight}))};
+  });
+  const archivedExercises = [...original.archivedExercises ?? []];
+  for (const ex of original.exercises) {
+    const prescriptions = ex.prescriptions.filter(row => !retained.has(row.id) && row.performances.length);
+    if (prescriptions.length) archivedExercises.push({...ex, prescriptions});
+  }
+  return {...original, ...draft, exercises, archivedExercises};
 }
 
 export function strengthVariantPercent(exercise: StrengthExercise, row: Pick<StrengthPrescription, 'variant' | 'variantPercent'>): number {

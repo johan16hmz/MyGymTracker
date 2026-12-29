@@ -73,12 +73,14 @@ export async function updateWorkout(workoutId: string, updates: Partial<Workout>
   }
 }
 
-export async function deleteWorkout(workoutId: string) {
+export async function deleteWorkout(workoutId: string, userId: string) {
   const check = checkClient();
   if (!check.success) return check;
 
   try {
-    const { error } = await check.client.from('workouts').delete().eq('id', workoutId);
+    const { data, error } = await check.client.from('workouts').delete()
+      .eq('id', workoutId).eq('user_id', userId).select('id').abortSignal(AbortSignal.timeout(15000)).single();
+    if (data?.id !== workoutId) return { success: false, error: 'Suppression impossible.' };
 
     if (error) throw error;
     return { success: true };

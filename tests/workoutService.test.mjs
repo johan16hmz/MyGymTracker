@@ -8,6 +8,7 @@ let rangeStart=0,rangeEnd=499;
 const ownerFilters=[];
 const payloads = [];
 const query = {
+  delete() { return this; },
   upsert(payload) { payloads.push(payload); return this; },
   update(payload) { payloads.push(payload); return this; }, eq(key,value) { ownerFilters.push([key,value]);return this; }, select() { return this; },
   order() { return this; }, range(start,end) {rangeStart=start;rangeEnd=end;return this;},
@@ -21,7 +22,7 @@ const source = readFileSync(new URL('../src/workoutService.ts', import.meta.url)
   .replace("import { isTestedMaxRecord } from './testedMaxes';", "const isTestedMaxRecord = workout => workout.name === '__strength_tested_max__';")
   .replace("import { isNutritionRecord } from './nutritionService';", 'const isNutritionRecord = () => false;');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } });
-const { addWorkout, updateWorkout, getUserWorkouts } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { deleteWorkout, addWorkout, updateWorkout, getUserWorkouts } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
 test('une tentative après coupure conserve le même identifiant et retourne la ligne confirmée', async context => {
   context.mock.method(console, 'error', () => {});
@@ -75,4 +76,12 @@ test('les variantes et leurs charges survivent à la sauvegarde des séances',as
   await updateWorkout('model',{exercises:[exercise]});
   assert.deepEqual(payloads.at(-1).exercises[0].alternatives,exercise.alternatives);
   assert.equal(payloads.at(-1).exercises[0].activeVariantId,'machine');
+});
+
+test('suppression limitée au propriétaire et confirmée par la ligne retournée', async () => {
+  response = { data: null, error: null };
+  assert.equal((await deleteWorkout('block','alice')).success,false);
+  assert.deepEqual(ownerFilters.slice(-2),[['id','block'],['user_id','alice']]);
+  response = { data: {id:'block'}, error: null };
+  assert.equal((await deleteWorkout('block','alice')).success,true);
 });

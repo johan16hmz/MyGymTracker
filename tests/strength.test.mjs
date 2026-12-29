@@ -465,3 +465,28 @@ test('la réduction par défaut est de 1 % par série supplémentaire et les ré
     assert.equal(updateStrengthLoads(custom, 'bench', 120, undefined).exercises[0].setReductionPercent, percent);
   }
 });
+
+test('modifier un bloc conserve les réglages, les charges libres et les anciennes performances', async () => {
+  const { reviseStrengthBlock, blockSessionSettings } = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
+  const original = createStrengthBlock({bench:100,squat:120},0,{exerciseIds:['bench','squat'],setReductionPercent:0});
+  original.currentRank = 7;
+  const bench = original.exercises[0];
+  bench.prescriptions[2].sets = 6;
+  bench.prescriptions[2].weight = 71;
+  const perf = {weight:70,reps:5,date:'2026-10-05',note:'',rpe:8};
+  bench.prescriptions[2].performances.push(perf);
+  bench.prescriptions.at(-1).performances.push(perf);
+  original.exercises[1].prescriptions[0].performances.push(perf);
+  const draft = createStrengthBlock({bench:100,dips:30},80,{exerciseIds:['bench','dips'],weekRpes:[7,8,6],sessionsByExercise:{bench:blockSessionSettings(bench)}});
+  const result = reviseStrengthBlock(original,draft);
+  assert.equal(result.currentRank,7);
+  assert.equal(result.exercises[0].setReductionPercent,0);
+  const row = result.exercises[0].prescriptions[2];
+  assert.equal(row.id,bench.prescriptions[2].id);
+  assert.equal(row.sets,6);
+  assert.equal(row.weight,71);
+  assert.deepEqual(row.performances,[perf]);
+  assert.equal(result.archivedExercises.length,2);
+  assert.equal(reviseStrengthBlock(result,draft).archivedExercises.length,2);
+  assert.equal(original.exercises[0].prescriptions.length,8);
+});

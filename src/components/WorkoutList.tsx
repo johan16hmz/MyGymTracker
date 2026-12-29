@@ -3,6 +3,7 @@ import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { Workout, Exercise, TrainingSession } from '../types';
 import { TrainingHistory } from './TrainingHistory';
 import { Icon } from './Icon';
+import { toDisplayWeight, toStoredWeight } from '../weightUnits';
 import { DecimalInput } from './DecimalInput';
 import { sortWorkoutsByLastModified, stampWorkoutExercises } from '../workoutOrder';
 import { selectExerciseVariant } from '../exerciseVariants';
@@ -35,9 +36,9 @@ export function WorkoutList({
   trainingDays
 }: WorkoutListProps) {
   useLanguage();
-  useWeightUnit();
+  const unit = useWeightUnit();
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [editingSet, setEditingSet] = useState<{ exerciseId: string; setId: string; field: 'weight' | 'reps' } | null>(null);
+  const [editingSet, setEditingSet] = useState<{ workoutId: string; exerciseId: string; setId: string; field: 'weight' | 'reps' } | null>(null);
   const [editValue, setEditValue] = useState<string>('');
   const [localWorkouts, setLocalWorkouts] = useState<Workout[]>(workouts);
   const [query, setQuery] = useState('');
@@ -60,9 +61,9 @@ export function WorkoutList({
     setExpandedId(prevId => prevId === id ? null : id);
   }, []);
 
-  const handleSetClick = (exerciseId: string, setId: string, field: 'weight' | 'reps', currentValue: string) => {
+  const handleSetClick = (workoutId: string, exerciseId: string, setId: string, field: 'weight' | 'reps', currentValue: string) => {
     if (updateRef.current || failedUpdate) return;
-    setEditingSet({ exerciseId, setId, field });
+    setEditingSet({ workoutId, exerciseId, setId, field });
     setEditValue(currentValue === '?' ? '' : currentValue);
   };
 
@@ -78,12 +79,17 @@ export function WorkoutList({
   const handleSetBlur = () => {
     if (!editingSet) return;
 
-    const workout = localWorkouts.find(w => w.exercises.some(ex => ex.sets.some(s => s.id === editingSet.setId)));
+    const workout = localWorkouts.find(w => w.id === editingSet.workoutId);
     if (!workout) {
       setEditingSet(null);
       return;
     }
 
+    const current = workout.exercises.find(ex => ex.id === editingSet.exerciseId)?.sets.find(set => set.id === editingSet.setId);
+    if (!current || editValue.trim() === getSetValue(current, editingSet.field).replace('?', '')) {
+      setEditingSet(null);
+      return;
+    }
     let newWeight = 0;
     let newRepsMin = 0;
     let newRepsMax = 0;
@@ -92,8 +98,14 @@ export function WorkoutList({
     if (editingSet.field === 'weight') {
       newWeight = editValue.trim() === '' ? 0 : Number(editValue.replace(',', '.'));
       if (!Number.isFinite(newWeight) || newWeight < 0) return;
+      newWeight = toStoredWeight(newWeight, unit);
     } else {
       const value = editValue.trim();
+      if (value && (!/^\d+(?:\s*-\s*\d+)?$/.test(value) || value.split('-').some(v=>!Number.isSafeInteger(Number(v))) || (value.includes('-') && Number(value.split('-')[0]) > Number(value.split('-')[1])))) {
+        alert(t('Vérifie les informations saisies.'));
+        setEditingSet(null);
+        return;
+      }
       if (value === '') {
         newReps = 0;
         newRepsMin = 0;
@@ -133,7 +145,7 @@ export function WorkoutList({
 
   const getSetValue = (set: Exercise['sets'][0], field: 'weight' | 'reps'): string => {
     if (field === 'weight') {
-      return set.weight > 0 ? `${set.weight}` : '?';
+      return set.weight > 0 ? `${toDisplayWeight(set.weight, unit)}` : '?';
     }
     return set.repsMin && set.repsMax ? `${set.repsMin}-${set.repsMax}` : set.reps ? `${set.reps}` : '?';
   };
@@ -216,20 +228,20 @@ export function WorkoutList({
                             {exercise.sets.map((set, setIdx) => (
                               <div key={set.id} className="set-edit-group">
                                 <span 
-                                  className={`set-badge editable ${editingSet?.setId === set.id && editingSet.field === 'weight' ? 'editing' : ''}`}
+                                  className={`set-badge editable ${editingSet?.workoutId === workout.id && editingSet.exerciseId === exercise.id && editingSet.setId === set.id && editingSet.field === 'weight' ? 'editing' : ''}`}
                                   role="button"
                                   tabIndex={0}
                                   aria-label={`${t('Modifier')} · ${exercise.name} · ${t('Série')} ${setIdx + 1} · ${t('Poids (kg)')}`}
-                                  onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); handleSetClick(exercise.id, set.id, 'weight', getSetValue(set, 'weight')); } }}
-                                  onClick={event => { if (!(event.target instanceof HTMLInputElement)) handleSetClick(exercise.id, set.id, 'weight', getSetValue(set, 'weight')); }}
+                                  onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); handleSetClick(workout.id, exercise.id, set.id, 'weight', getSetValue(set, 'weight')); } }}
+                                  onClick={event => { if (!(event.target instanceof HTMLInputElement)) handleSetClick(workout.id, exercise.id, set.id, 'weight', getSetValue(set, 'weight')); }}
                                 >
-                                  {editingSet?.setId === set.id && editingSet.field === 'weight' ? (
+                                  {editingSet?.workoutId === workout.id && editingSet.exerciseId === exercise.id && editingSet.setId === set.id && editingSet.field === 'weight' ? (
                                     <DecimalInput
                                       min="0"
                                       value={editValue}
                                       onChange={e => setEditValue(e.target.value)}
                                       onBlur={handleSetBlur}
-                                      onKeyDown={e => e.key === 'Enter' && handleSetBlur()}
+                                      onKeyDown={e => { if (e.key === 'Escape') setEditingSet(null); if (e.key === 'Enter') e.currentTarget.blur(); }}
                                       autoFocus
                                       className="set-edit-input"
                                     />
@@ -238,20 +250,20 @@ export function WorkoutList({
                                   )}
                                 </span>
                                 <span 
-                                  className={`set-badge editable ${editingSet?.setId === set.id && editingSet.field === 'reps' ? 'editing' : ''}`}
+                                  className={`set-badge editable ${editingSet?.workoutId === workout.id && editingSet.exerciseId === exercise.id && editingSet.setId === set.id && editingSet.field === 'reps' ? 'editing' : ''}`}
                                   role="button"
                                   tabIndex={0}
                                   aria-label={`${t('Modifier')} · ${exercise.name} · ${t('Série')} ${setIdx + 1} · Reps`}
-                                  onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); handleSetClick(exercise.id, set.id, 'reps', getSetValue(set, 'reps')); } }}
-                                  onClick={() => handleSetClick(exercise.id, set.id, 'reps', getSetValue(set, 'reps'))}
+                                  onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); handleSetClick(workout.id, exercise.id, set.id, 'reps', getSetValue(set, 'reps')); } }}
+                                  onClick={event => { if (!(event.target instanceof HTMLInputElement)) handleSetClick(workout.id, exercise.id, set.id, 'reps', getSetValue(set, 'reps')); }}
                                 >
-                                  {editingSet?.setId === set.id && editingSet.field === 'reps' ? (
+                                  {editingSet?.workoutId === workout.id && editingSet.exerciseId === exercise.id && editingSet.setId === set.id && editingSet.field === 'reps' ? (
                                     <input
                                       type="text"
                                       value={editValue}
                                       onChange={e => setEditValue(e.target.value)}
                                       onBlur={handleSetBlur}
-                                      onKeyDown={e => e.key === 'Enter' && handleSetBlur()}
+                                      onKeyDown={e => { if (e.key === 'Escape') setEditingSet(null); if (e.key === 'Enter') e.currentTarget.blur(); }}
                                       autoFocus
                                       className="set-edit-input"
                                     />
