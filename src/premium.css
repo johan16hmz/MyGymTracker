@@ -542,3 +542,23 @@
   .premium-app .stats-lift-summary strong { font-size:1.15rem; overflow-wrap:anywhere; }
   .premium-app .stats-lift-summary small { display:block; padding:0; }
 }
+
+.lift-links { padding:18px; border:1px solid var(--border); border-radius:16px; background:var(--surface); margin-bottom:22px; }
+.lift-bar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+.lift-bar > div { flex:1 1 160px; overflow-wrap:anywhere; }
+.lift-bar small,.lift-bar strong { display:block; }
+.lift-bar small,.lift-links fieldset p { color:var(--text-muted); }
+.lift-bar select { width:auto; padding:8px; }
+.lift-links fieldset { border:none; min-width:0; margin-top:18px; }
+.lift-links details { padding:14px 0; border-top:1px solid var(--border); }
+.lift-links summary { cursor:pointer; font-weight:600; overflow-wrap:anywhere; }
+.lift-links details label { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap:8px; align-items:center; margin-top:12px; overflow-wrap:anywhere; }
+.lift-links details select { padding:10px; }
+.lift-links .force-link { margin:10px 0; }
+.linked-note { margin:0 18px 14px; padding:8px 12px; border-radius:10px; background:var(--surface-hover); overflow-wrap:anywhere; }
+.linked-note,.lift-value { color:var(--success); font-size:.85rem; }
+@media(max-width:700px){.lift-links details label { grid-template-columns:minmax(0,1fr); }.lift-bar .btn { flex:1 0 auto; }}
+
+.workout-week,.workout-week label { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.workout-week { justify-content:space-between; }
+.workout-week select { width:auto; max-width:100%; padding:8px; min-height:40px; }

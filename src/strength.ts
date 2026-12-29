@@ -101,6 +101,7 @@ export interface StrengthExercise {
   prescriptions: StrengthPrescription[];
 }
 export interface StrengthBlock {
+  workoutLinks?: { week: number; weeksByWorkout?: Record<string,number>; links: { workoutId: string; exerciseId: string; variantId?: string; name: string; movementId: string; slotId: string }[] };
   archivedExercises?: StrengthExercise[];
   version: 1;
   bodyWeight?: number;
@@ -155,7 +156,13 @@ export function reviseStrengthBlock(original: StrengthBlock, draft: StrengthBloc
     const prescriptions = ex.prescriptions.filter(row => !retained.has(row.id) && row.performances.length);
     if (prescriptions.length) archivedExercises.push({...ex, prescriptions});
   }
-  return {...original, ...draft, exercises, archivedExercises};
+  const ids = new Set(exercises.flatMap(ex=>strengthSessionPlans(ex).map(plan=>plan.row.id)));
+  const workoutLinks = original.workoutLinks && {
+    ...original.workoutLinks,
+    week: Math.min(original.workoutLinks.week,getStrengthWeeks(draft).length),
+    links: original.workoutLinks.links.filter(link=>ids.has(link.slotId)),
+  };
+  return {...original, ...draft, exercises, archivedExercises, workoutLinks};
 }
 
 export function strengthVariantPercent(exercise: StrengthExercise, row: Pick<StrengthPrescription, 'variant' | 'variantPercent'>): number {

@@ -1,3 +1,5 @@
+import { WorkoutWeek } from './StrengthLinks';
+import { linkedWorkout, workoutWeek } from '../strengthLinks';
 import { t, useLanguage, locale, formatWeight, useWeightUnit } from '../i18n';
 import type { Workout } from '../types';
 import { Icon } from './Icon';
@@ -7,6 +9,8 @@ import { selectExerciseVariant } from '../exerciseVariants';
 import { stampWorkoutExercises } from '../workoutOrder';
 
 interface WorkoutDetailProps {
+  saveBlock?: (block:import('../strength').StrengthBlock)=>Promise<void>;
+  block?: import('../strength').StrengthBlock;
   workout: Workout;
   onEdit: (workout: Workout) => void;
   onDelete: (id: string) => void;
@@ -16,7 +20,7 @@ interface WorkoutDetailProps {
 }
 
 export function WorkoutDetail({
-  workout,
+  workout, block, saveBlock,
   onEdit,
   onDelete,
   onBack,
@@ -24,6 +28,7 @@ export function WorkoutDetail({
   onUpdate,
 }: WorkoutDetailProps) {
   useLanguage();
+  const display = linkedWorkout(workout,block);
   useWeightUnit();
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
@@ -59,18 +64,19 @@ export function WorkoutDetail({
         <div className="stat-card">
           <span className="stat-label">{t("Séries")}</span>
           <span className="stat-value">
-            {workout.exercises.reduce((sum, ex) => sum + ex.sets.length, 0)}
+            {display.exercises.reduce((sum, ex) => sum + ex.sets.length, 0)}
           </span>
         </div>
       </div>
 
+      {display!==workout && block && saveBlock && <WorkoutWeek workout={workout} block={block} save={saveBlock}/>}
       <div className="exercises-section">
         <h3>{t("Exercices")}</h3>
         {error && <p className="variant-save-error" role="alert">{error}</p>}
-        {workout.exercises.map((exercise, exIndex) => (
+        {display.exercises.map((exercise, exIndex) => (
           <div key={exercise.id} className="exercise-detail">
             <div className="exercise-header">
-              <h4>{exIndex + 1}. {exercise.name}</h4>
+              <h4>{exIndex + 1}. {exercise.name}{exercise!==workout.exercises[exIndex] && ' · Force · '+t('Semaine')+' '+workoutWeek(block!,workout.id)}</h4>
               <span className="set-count">{exercise.sets.length} {t("séries")}</span>
             </div>
             {onUpdate && <ExerciseVariantPicker exercise={exercise} disabled={busy} onChange={id => {
@@ -95,7 +101,7 @@ export function WorkoutDetail({
       </div>
 
       <div className="detail-actions">
-        {onComplete && <button className="btn btn-primary" onClick={()=>onComplete(workout)}><Icon name="check"/>{t('Séance réalisée')}</button>}
+        {onComplete && <button className="btn btn-primary" onClick={()=>onComplete(display)}><Icon name="check"/>{t('Séance réalisée')}</button>}
         <button className="btn btn-primary" onClick={() => onEdit(workout)}><Icon name="edit" />{t("Modifier")}</button>
         <button className="btn btn-danger" onClick={handleDelete}><Icon name="trash" />{t("Supprimer")}</button>
       </div>

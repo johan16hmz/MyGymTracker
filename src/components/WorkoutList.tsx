@@ -1,3 +1,5 @@
+import { currentPlan, linkedWorkout } from '../strengthLinks';
+import { StrengthLinks, WorkoutWeek } from './StrengthLinks';
 import { t, useLanguage, locale, formatWeight, useWeightUnit } from '../i18n';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { Workout, Exercise, TrainingSession } from '../types';
@@ -11,6 +13,8 @@ import { ExerciseVariantPicker } from './ExerciseVariantPicker';
 import { PageHeading } from './PageHeading';
 
 interface WorkoutListProps {
+  records?: Workout[];
+  saveLinks?: (record:Workout,block:import('../strength').StrengthBlock)=>Promise<void>;
   workouts: Workout[];
   onNew: () => void;
   onView: (workout: Workout) => void;
@@ -25,7 +29,7 @@ interface WorkoutListProps {
 
 export function WorkoutList({ 
   workouts, 
-  onNew, 
+  records, saveLinks, onNew,
   onView,
   onEdit, 
   onDelete,
@@ -50,7 +54,8 @@ export function WorkoutList({
     const search = query.trim().toLocaleLowerCase();
     return sortedWorkouts.filter(workout => workout.name.toLocaleLowerCase().includes(search));
   }, [sortedWorkouts, query]);
-  const totalSets = workouts.reduce((total, workout) => total + workout.exercises.reduce((sum, ex) => sum + ex.sets.length, 0), 0);
+  const plan = useMemo(()=>currentPlan(records ?? []),[records]);
+  const totalSets = workouts.map(w=>linkedWorkout(w,plan?.block)).reduce((total, workout) => total + workout.exercises.reduce((sum, ex) => sum + ex.sets.length, 0), 0);
   const days = trainingDays ?? new Set(sessions.map(session => session.date)).size;
 
   useEffect(() => {
@@ -157,6 +162,8 @@ export function WorkoutList({
       <p className="training-model-note">{t('Tes séances sont des modèles. Valide chaque entraînement pour alimenter la régularité, sans recréer ton programme.')}</p>
       {updateBusy && <p role="status">{t('Enregistrement…')}</p>}
       {failedUpdate && <div className="variant-save-error" role="alert"><p>{t('Modification non enregistrée. Tes valeurs sont conservées ici.')}</p><button className="btn btn-secondary btn-small" onClick={() => void persist(failedUpdate)}>{t('Réessayer')}</button><button className="btn btn-secondary btn-small" onClick={() => {setLocalWorkouts(workouts);setFailedUpdate(undefined);}}>{t('Annuler')}</button></div>}
+      {plan && saveLinks && workouts.length>0 && <StrengthLinks key={plan.workout.id} title={plan.workout.name} block={plan.block} models={workouts}
+        save={workoutLinks=>saveLinks(plan.workout,{...plan.block,workoutLinks})}/>}
       <div className="list-header">
         <h2>{t('Bibliothèque de séances')} <span className="count-pill">{workouts.length}</span></h2>
         <label className="search-field"><Icon name="search" /><input aria-label={t('Rechercher une séance')} placeholder={t('Rechercher une séance')} value={query} onChange={event => setQuery(event.target.value)} /></label>
@@ -172,6 +179,7 @@ export function WorkoutList({
         <div className="workout-cards">
           {visibleWorkouts.length === 0 && <p className="empty-state">{t('Aucune séance ne correspond à ta recherche.')}</p>}
           {visibleWorkouts.map((workout, index) => {
+            const display = linkedWorkout(workout,plan?.block);
             const isExpanded = expandedId === workout.id;
             return (
               <div 
@@ -211,20 +219,21 @@ export function WorkoutList({
                   <span className="stat">
                     {workout.exercises.length} {t("exercices")} </span>
                   <span className="stat">
-                    {workout.exercises.reduce((sum, ex) => sum + ex.sets.length, 0)} {t("séries")} </span>
+                    {display.exercises.reduce((sum, ex) => sum + ex.sets.length, 0)} {t("séries")} </span>
                 </div>
 
+                {display!==workout && plan && saveLinks && <WorkoutWeek workout={workout} block={plan.block} title={plan.workout.name} save={next=>saveLinks(plan.workout,next)}/>}
                 {isExpanded && (
                   <div className="card-details" onClick={(e) => e.stopPropagation()}>
                     <div className="exercises-list">
                       <h4>{t("Exercices :")}</h4>
-                      {workout.exercises.map((exercise, exIdx) => (
+                      {display.exercises.map((exercise, exIdx) => (
                         <div key={exercise.id} className="exercise-item">
                           <div className="exercise-name">
                             {exIdx + 1}. {exercise.name}
                           </div>
                           {onUpdate && <ExerciseVariantPicker exercise={exercise} disabled={updateBusy || !!failedUpdate} onChange={id => {setEditingSet(null);void persist({...workout,exercises:stampWorkoutExercises(workout.exercises.map(item => item.id === exercise.id ? selectExerciseVariant(item,id) : item))});}}/>}
-                          <div className="sets-preview">
+                          {exercise !== workout.exercises[exIdx] ? <strong className="lift-value">Force · {exercise.sets.length} × {exercise.sets[0].reps} · {formatWeight(exercise.sets[0].weight)}</strong> : <div className="sets-preview">
                             {exercise.sets.map((set, setIdx) => (
                               <div key={set.id} className="set-edit-group">
                                 <span 
@@ -273,7 +282,7 @@ export function WorkoutList({
                                 </span>
                               </div>
                             ))}
-                          </div>
+                          </div>}
                         </div>
                       ))}
                     </div>
@@ -281,7 +290,7 @@ export function WorkoutList({
                 )}
 
                 <div className="card-actions" onClick={(e) => e.stopPropagation()}>
-                  {onComplete && <button type="button" className="btn btn-primary btn-sm" onClick={()=>onComplete(workout)}><Icon name="check" size={17}/>{t('Séance réalisée')}</button>}
+                  {onComplete && <button type="button" className="btn btn-primary btn-sm" onClick={()=>onComplete(display)}><Icon name="check" size={17}/>{t('Séance réalisée')}</button>}
                   <button 
                     type="button"
                     className="btn btn-secondary btn-sm" 

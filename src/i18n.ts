@@ -28,8 +28,12 @@ const unitListeners = new Set<() => void>();
 try { if (localStorage.getItem('mygymtracker-weight-unit') === 'lb') weightUnit = 'lb'; } catch { /* Storage may be disabled. */ }
 export function setWeightUnit(next: WeightUnit) { weightUnit = next; try { localStorage.setItem('mygymtracker-weight-unit', next); } catch {} unitListeners.forEach(listener => listener()); }
 export function useWeightUnit() { return useSyncExternalStore(listener => { unitListeners.add(listener); return () => unitListeners.delete(listener); }, () => weightUnit); }
-export function formatWeight(value: number) { const converted = weightUnit === 'lb' ? value * 2.2046226218 : value; return `${Math.round(converted * 10) / 10} ${weightUnit}`; }
+export function formatWeight(value: number) { const converted = weightUnit === 'lb' ? value * 2.2046226218 : value; return `${weightUnit === 'kg' ? Math.round(converted * 100) / 100 : Math.round(converted * 10) / 10} ${weightUnit}`; }
 export const english: Record<string, string> = {
+  "Gérer les liens":"Manage links", "Lier mes séances":"Link my workouts", "Délier cette séance":"Unlink this workout",
+  "Poids du modèle":"Template weights", "Enregistrer les liens":"Save links", "Tout délier":"Unlink all",
+  "Suggérer les correspondances":"Suggest matches",
+  "Les séances 1 à 5 suivent l’ordre du bloc pour chaque mouvement. Vérifie les propositions. Les séries, répétitions et charges suivent la semaine choisie. Délier restaure ton modèle.":"Workouts 1–5 follow the block order for each movement. Check the suggestions. Sets, reps and weights follow the selected week. Unlink to restore your template.",
   "Supprimer le bloc":"Delete block", "Bloc supprimé.":"Block deleted.",
   "Supprimer définitivement ce bloc ?":"Permanently delete this block?",
   "Les performances intégrées à ce bloc seront aussi supprimées.":"Performances embedded in this block will also be deleted.",

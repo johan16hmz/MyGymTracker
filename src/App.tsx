@@ -1,3 +1,4 @@
+import { currentPlan } from './strengthLinks';
 import { t, useLanguage } from './i18n';
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import type { Workout, TrainingSession } from './types';
@@ -11,7 +12,7 @@ import { WorkoutDetail } from './components/WorkoutDetail';
 import { Login } from './components/Login';
 import { ResetPassword } from './components/ResetPassword';
 import { clearRecoveryLocation, hasRecoveryErrorLocation, isRecoveryLocation } from './authRecovery';
-import { getStrengthBlock } from './strengthService';
+import { getStrengthBlock, saveStrengthBlock } from './strengthService';
 import { onAuthStateChange, signOut } from './authService';
 import { getUserWorkouts, addWorkout, updateWorkout, deleteWorkout } from './workoutService';
 import { AppShell } from './components/AppShell';
@@ -185,6 +186,15 @@ function App() {
     return <Login onLogin={() => {}} />;
   }
 
+  const plan=currentPlan(workouts);
+  const saveLinks=async (record:Workout,block:import('./strength').StrengthBlock)=>{
+              if(!userId || savingWorkout) throw new Error();
+              setSavingWorkout(true);
+              try {
+                const saved=await saveStrengthBlock(userId,record.name,block,record);
+                if(activeUserId.current===userId) setWorkouts(prev=>prev.map(w=>w.id===saved.id?saved:w));
+              } finally {setSavingWorkout(false);}
+            };
   return (
     <AppShell pageKey={view} section={view==='strength'?'strength':view==='nutrition'?'nutrition':view==='statistics'?'statistics':'workouts'} email={currentUser} onLogout={handleLogout} navigationDisabled={savingWorkout} onNavigate={(section:AppSection)=>{
       if(savingWorkout)return;
@@ -223,6 +233,8 @@ function App() {
         }} /></Suspense>}
         {view === 'list' && !loadingWorkouts && !loadError && (
           <WorkoutList
+            records={workouts}
+            saveLinks={saveLinks}
             workouts={workoutOverview.workouts}
             sessions={workoutOverview.sessions}
             trainingDays={workoutOverview.trainingDays}
@@ -236,7 +248,7 @@ function App() {
           />
         )}
         {view === 'detail' && selectedWorkout && (
-          <WorkoutDetail
+          <WorkoutDetail block={plan?.block} saveBlock={plan ? next=>saveLinks(plan.workout,next) : undefined}
             workout={selectedWorkout}
             onUpdate={handleUpdateWorkout}
             onEdit={handleEditWorkout}
